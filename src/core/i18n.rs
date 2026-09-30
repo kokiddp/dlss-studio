@@ -5517,6 +5517,22 @@ pub fn t<'a>(lang: &str, key: &'a str) -> &'a str {
         ("hi", "tooltip_toggle_modules") => "मॉड्यूल विवरण का विस्तार या संकुचित करने के लिए क्लिक करें",
         (_, "tooltip_toggle_modules") => "Click to expand or collapse module details",
 
+        // --- tooltip_dismiss ---
+        ("de", "tooltip_dismiss") => "Zum Schließen klicken",
+        ("es", "tooltip_dismiss") => "Haz clic para cerrar",
+        ("fr", "tooltip_dismiss") => "Cliquer pour fermer",
+        ("it", "tooltip_dismiss") => "Clicca per chiudere",
+        ("pt", "tooltip_dismiss") => "Clique para fechar",
+        ("ru", "tooltip_dismiss") => "Нажмите, чтобы закрыть",
+        ("zh", "tooltip_dismiss") => "点击关闭",
+        ("ja", "tooltip_dismiss") => "クリックして閉じる",
+        ("ko", "tooltip_dismiss") => "클릭하여 닫기",
+        ("pl", "tooltip_dismiss") => "Kliknij, aby zamknąć",
+        ("tr", "tooltip_dismiss") => "Kapatmak için tıklayın",
+        ("ar", "tooltip_dismiss") => "انقر للإغلاق",
+        ("hi", "tooltip_dismiss") => "बंद करने के लिए क्लिक करें",
+        (_, "tooltip_dismiss") => "Click to dismiss",
+
         // --- log_vulkan_registered ---
         ("de", "log_vulkan_registered") => "Vulkan-Layer registriert: {0}",
         ("es", "log_vulkan_registered") => "Capa Vulkan registrada: {0}",
@@ -6854,6 +6870,22 @@ pub fn t<'a>(lang: &str, key: &'a str) -> &'a str {
         ("ar", "bp_hud_cycle_value") => "تغيير القيمة",
         ("hi", "bp_hud_cycle_value") => "मान बदलें",
         (_, "bp_hud_cycle_value") => "Cycle Value",
+
+        // --- bp_hud_cycle_executable ---
+        ("de", "bp_hud_cycle_executable") => "Programmdatei wechseln",
+        ("es", "bp_hud_cycle_executable") => "Cambiar ejecutable",
+        ("fr", "bp_hud_cycle_executable") => "Changer d'exécutable",
+        ("it", "bp_hud_cycle_executable") => "Cambia eseguibile",
+        ("pt", "bp_hud_cycle_executable") => "Alternar executável",
+        ("ru", "bp_hud_cycle_executable") => "Сменить исполняемый файл",
+        ("zh", "bp_hud_cycle_executable") => "切换可执行文件",
+        ("ja", "bp_hud_cycle_executable") => "実行ファイル切り替え",
+        ("ko", "bp_hud_cycle_executable") => "실행 파일 전환",
+        ("pl", "bp_hud_cycle_executable") => "Zmień plik wykonywalny",
+        ("tr", "bp_hud_cycle_executable") => "Çalıştırılabilir Dosyayı Değiştir",
+        ("ar", "bp_hud_cycle_executable") => "تبديل الملف التنفيذي",
+        ("hi", "bp_hud_cycle_executable") => "एक्ज़िक्यूटेबल बदलें",
+        (_, "bp_hud_cycle_executable") => "Cycle Executable",
 
         // --- bp_exit_title ---
         ("de", "bp_exit_title") => "Big Picture-Modus beenden?",

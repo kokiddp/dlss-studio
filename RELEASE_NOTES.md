@@ -7,6 +7,7 @@
 - Recognizes managed 0.3.4 DLLs for in-place upgrade, rollback, and removal; new payloads must match 0.3.5. Failed upgrades recover the old installation.
 - Adds 5x and 6x ceiling options to the SM86 multiplier selector, matching the 0.3.5 runtime's raised cap (`MaxGeneratedFrames` up to 5). The Ada/RTX 40 MFG-unlock route is unaffected and remains capped at 4x.
 - Restores the installed SM86 multiplier in the game sheet. Renderer **Force Override** does not bypass GPU/API/native-FG, integrity, ownership, or recovery checks.
+- Big Picture mode uses the same Frame Generation policy as the desktop sheet: RTX 30 deploys SM86 with 2x–6x ceilings (downloading the verified runtime when needed) and no longer shows the RTX 40 hardware advisory.
 - RTX 30 support remains experimental; see [setup and validation](docs/RTX30-SM86.md).
 
 ### Graphics API detection fixes

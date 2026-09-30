@@ -638,6 +638,14 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
     let mut mfg_multiplier = use_signal(|| 4u32);
 
     let is_rtx_40 = use_hook(|| crate::core::gpu::detect_gpus().iter().any(|g| g.is_rtx_40));
+    // Same GPU choice as the desktop sheet, used for the Frame Generation backend policy.
+    let primary_gpu = use_hook(|| {
+        let detected = crate::core::gpu::detect_gpus();
+        detected.iter().find(|gpu| gpu.vendor_id == 0x10de)
+            .or_else(|| detected.first()).cloned()
+    });
+    // Read by the gamepad future at event time, so it must be a signal, not a render capture.
+    let mut mfg_sm86 = use_signal(|| false);
 
     // Filter games by active store tab and build contiguous visual display list
     let all_games = props.games.read();
@@ -723,9 +731,36 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
         "feeder".to_string()
     };
 
+    // RTX 30 uses the DLSSG SM86 backend (2x-6x ceilings); other GPUs keep 1x-4x.
+    let fg_route = if effective_backend == "optiscaler" {
+        crate::core::install_routes::InstallRoute::OptiScaler
+    } else if effective_route == "native" {
+        crate::core::install_routes::InstallRoute::Native
+    } else {
+        crate::core::install_routes::InstallRoute::Feeder
+    };
+    let is_sm86 = match (&active_game, &primary_gpu) {
+        (Some(g), Some(gpu)) => {
+            let capability = crate::core::framegen::framegen_capability(g, gpu, fg_route);
+            capability.reason.is_none() && capability.backend == crate::core::framegen::FrameGenBackend::DlssgSm86
+        }
+        _ => false,
+    };
+    if *mfg_sm86.peek() != is_sm86 {
+        mfg_sm86.set(is_sm86);
+    }
+    {
+        let current = *mfg_multiplier.peek();
+        let clamped = clamp_mfg_multiplier(current, is_sm86);
+        if clamped != current {
+            mfg_multiplier.set(clamped);
+        }
+    }
+
     let opti_advisory = active_game.as_ref().and_then(get_optiscaler_advisory);
     let native_advisory = active_game.as_ref().and_then(get_native_dlss_advisory);
-    let mfg_advisory = active_game.as_ref().and_then(|g| {
+    // Upstream's MFG advisory describes the RTX 40 unlock; SM86 is gated by framegen_capability.
+    let mfg_advisory = active_game.as_ref().filter(|_| !is_sm86).and_then(|g| {
         get_mfg_advisory_with_route(
             g,
             is_rtx_40,
@@ -912,7 +947,7 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                             }
                                             "mfg" => {
                                                 let cur = *mfg_multiplier.read();
-                                                let next = if cur >= 4 { 1 } else { cur + 1 };
+                                                let next = step_mfg_multiplier(cur, *mfg_sm86.read(), true);
                                                 mfg_multiplier.set(next);
                                             }
                                             _ => {}
@@ -1000,7 +1035,7 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                         }
                                         "mfg" => {
                                             let cur = *mfg_multiplier.read();
-                                            let prev = if cur <= 1 { 4 } else { cur - 1 };
+                                            let prev = step_mfg_multiplier(cur, *mfg_sm86.read(), false);
                                             mfg_multiplier.set(prev);
                                         }
                                         _ => {}
@@ -1040,7 +1075,7 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                         }
                                         "mfg" => {
                                             let cur = *mfg_multiplier.read();
-                                            let next = if cur >= 4 { 1 } else { cur + 1 };
+                                            let next = step_mfg_multiplier(cur, *mfg_sm86.read(), true);
                                             mfg_multiplier.set(next);
                                         }
                                         _ => {}
@@ -1134,7 +1169,7 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                             }
                                             "mfg" => {
                                                 let cur = *mfg_multiplier.read();
-                                                let next = if cur >= 4 { 1 } else { cur + 1 };
+                                                let next = step_mfg_multiplier(cur, *mfg_sm86.read(), true);
                                                 mfg_multiplier.set(next);
                                             }
                                             _ => {}
@@ -1424,7 +1459,7 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                     }
                                     "mfg" => {
                                         let cur = *mfg_multiplier.read();
-                                        let next = if cur >= 4 { 1 } else { cur + 1 };
+                                        let next = step_mfg_multiplier(cur, *mfg_sm86.read(), true);
                                         mfg_multiplier.set(next);
                                     }
                                     _ => {}
@@ -1508,7 +1543,7 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                 }
                                 "mfg" => {
                                     let cur = *mfg_multiplier.read();
-                                    let next = if cur <= 1 { 4 } else { cur - 1 };
+                                    let next = step_mfg_multiplier(cur, *mfg_sm86.read(), false);
                                     mfg_multiplier.set(next);
                                 }
                                 _ => {}
@@ -1548,7 +1583,7 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                 }
                                 "mfg" => {
                                     let cur = *mfg_multiplier.read();
-                                    let next = if cur >= 4 { 1 } else { cur + 1 };
+                                    let next = step_mfg_multiplier(cur, *mfg_sm86.read(), true);
                                     mfg_multiplier.set(next);
                                 }
                                 _ => {}
@@ -1615,7 +1650,7 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                     }
                                     "mfg" => {
                                         let cur = *mfg_multiplier.read();
-                                        let next = if cur >= 4 { 1 } else { cur + 1 };
+                                        let next = step_mfg_multiplier(cur, *mfg_sm86.read(), true);
                                         mfg_multiplier.set(next);
                                     }
                                     _ => {}
@@ -2086,7 +2121,7 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                                                         }
                                                                         "mfg" => {
                                                                             let cur = *mfg_multiplier.read();
-                                                                            let next = if cur >= 4 { 1 } else { cur + 1 };
+                                                                            let next = step_mfg_multiplier(cur, *mfg_sm86.read(), true);
                                                                             mfg_multiplier.set(next);
                                                                         }
                                                                         _ => {}
@@ -2661,6 +2696,8 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                                             1 => crate::core::i18n::t(&props.lang.read(), "bp_mfg_mult_1x"),
                                                             2 => "2x",
                                                             3 => "3x",
+                                                            5 => "5x",
+                                                            6 => "6x",
                                                             _ => crate::core::i18n::t(&props.lang.read(), "bp_mfg_mult_4x"),
                                                         };
                                                         rsx! {
@@ -2684,11 +2721,16 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                                                             r#for: "bpChkMfg",
                                                                             class: "t-left",
                                                                             style: "cursor: pointer;",
-                                                                            span { "{crate::core::i18n::t(&props.lang.read(), \"feature_mfg_title\")}" }
-                                                                            if mfg_advisory.is_some() {
-                                                                                span { class: "tag advisory", "{crate::core::i18n::t(&props.lang.read(), \"advisory_tag_warn\")}" }
+                                                                            if is_sm86 {
+                                                                                span { "{crate::core::i18n::t(&props.lang.read(), \"spec_frame_generation\")}" }
+                                                                                span { class: "tag warn", "{crate::core::framegen::FrameGenBackend::DlssgSm86.label(&props.lang.read())}" }
                                                                             } else {
-                                                                                span { class: "tag warn", "{crate::core::i18n::t(&props.lang.read(), \"feature_mfg_tag\")}" }
+                                                                                span { "{crate::core::i18n::t(&props.lang.read(), \"feature_mfg_title\")}" }
+                                                                                if mfg_advisory.is_some() {
+                                                                                    span { class: "tag advisory", "{crate::core::i18n::t(&props.lang.read(), \"advisory_tag_warn\")}" }
+                                                                                } else {
+                                                                                    span { class: "tag warn", "{crate::core::i18n::t(&props.lang.read(), \"feature_mfg_tag\")}" }
+                                                                                }
                                                                             }
                                                                         }
                                                                         div {
@@ -2705,7 +2747,7 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                                                                     onclick: move |e| {
                                                                                         e.stop_propagation();
                                                                                         let cur = *mfg_multiplier.read();
-                                                                                        let next = if cur <= 1 { 4 } else { cur - 1 };
+                                                                                        let next = step_mfg_multiplier(cur, *mfg_sm86.read(), false);
                                                                                         mfg_multiplier.set(next);
                                                                                     },
                                                                                     "◀"
@@ -2717,7 +2759,7 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                                                                     onclick: move |e| {
                                                                                         e.stop_propagation();
                                                                                         let cur = *mfg_multiplier.read();
-                                                                                        let next = if cur >= 4 { 1 } else { cur + 1 };
+                                                                                        let next = step_mfg_multiplier(cur, *mfg_sm86.read(), true);
                                                                                         mfg_multiplier.set(next);
                                                                                     },
                                                                                     "▶"
@@ -2725,7 +2767,11 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
                                                                             }
                                                                         }
                                                                     }
-                                                                    div { class: "d", "{crate::core::i18n::t(&props.lang.read(), \"feature_mfg_desc\")}" }
+                                                                    if is_sm86 {
+                                                                        div { class: "d", "{crate::core::i18n::t_param(&props.lang.read(), \"feature_mfg_sm86_desc\", crate::core::sm86_fg::RELEASE_VERSION)}" }
+                                                                    } else {
+                                                                        div { class: "d", "{crate::core::i18n::t(&props.lang.read(), \"feature_mfg_desc\")}" }
+                                                                    }
                                                                 }
                                                             }
                                                         }
@@ -3027,6 +3073,23 @@ pub fn BigPictureOverlay(props: BigPictureProps) -> Element {
     }
 }
 
+/// Multiplier ceilings offered per backend: SM86 accepts 2x-6x, the RTX 40 unlocks 1x (auto)-4x.
+fn mfg_multiplier_steps(sm86: bool) -> &'static [u32] {
+    if sm86 { &[2, 3, 4, 5, 6] } else { &[1, 2, 3, 4] }
+}
+
+fn clamp_mfg_multiplier(current: u32, sm86: bool) -> u32 {
+    if mfg_multiplier_steps(sm86).contains(&current) { current } else { 4 }
+}
+
+/// Cycles through the backend's ceilings, wrapping at both ends.
+fn step_mfg_multiplier(current: u32, sm86: bool, forward: bool) -> u32 {
+    let steps = mfg_multiplier_steps(sm86);
+    let len = steps.len();
+    let idx = steps.iter().position(|&s| s == clamp_mfg_multiplier(current, sm86)).unwrap_or(0);
+    if forward { steps[(idx + 1) % len] } else { steps[(idx + len - 1) % len] }
+}
+
 /// Shared async routine executing deployment or restoration and refreshing the game entry cache.
 async fn deploy_or_restore_payload(
     target_game: &GameEntry,
@@ -3078,7 +3141,7 @@ async fn deploy_or_restore_payload(
             _ => crate::core::framegen::FrameGenBackend::None,
         };
         let is_sm86 = fg_backend == crate::core::framegen::FrameGenBackend::DlssgSm86;
-        let mfg_multiplier = if is_sm86 && !(2..=6).contains(&opts.mfg_multiplier) { 4 } else { opts.mfg_multiplier };
+        let mfg_multiplier = clamp_mfg_multiplier(opts.mfg_multiplier, is_sm86);
         let deploy_opts = DeployOptions {
             frame_gen_backend: Some(fg_backend),
             frame_gen_gpu: gpu,
@@ -3374,5 +3437,23 @@ fn chrono_time_str() -> String {
     #[cfg(not(windows))]
     {
         "12:00".to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mfg_multiplier_cycles_follow_the_backend() {
+        assert_eq!(step_mfg_multiplier(4, false, true), 1);
+        assert_eq!(step_mfg_multiplier(1, false, false), 4);
+        assert_eq!(step_mfg_multiplier(4, true, true), 5);
+        assert_eq!(step_mfg_multiplier(6, true, true), 2);
+        assert_eq!(step_mfg_multiplier(2, true, false), 6);
+        // Switching backend clamps values the other backend cannot use.
+        assert_eq!(clamp_mfg_multiplier(1, true), 4);
+        assert_eq!(clamp_mfg_multiplier(6, false), 4);
+        assert_eq!(step_mfg_multiplier(1, true, true), 5);
     }
 }
