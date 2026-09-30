@@ -3070,4 +3070,171 @@ mod tests {
         assert_eq!(fs::read(game.join("original.cfg")).unwrap(), b"current");
         fs::remove_dir_all(game).unwrap();
     }
+
+    #[test]
+    #[ignore = "Downloads about 120 MB of pinned DLLs; copies them as data without loading them"]
+    fn sm86_verified_payload_lifecycle() {
+        use crate::core::{framegen::FrameGenBackend, gpu::GpuInfo, sm86_fg};
+        let _state_lock = STATE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let root = sm86_test_dir("verified-lifecycle");
+        let game = root.join("game");
+        let bin = game.join("bin").join("x64");
+        fs::create_dir_all(&bin).unwrap();
+        let exe = bin.join("SyntheticGame.exe");
+        let mut executable = create_mock_pe64();
+        executable.resize(10000, 0);
+        executable[1000..1017].copy_from_slice(b"D3D12CreateDevice");
+        fs::write(&exe, executable).unwrap();
+        let originals = [
+            ("D3D12Core.dll", "original D3D12 runtime"),
+            ("dxgi.dll", "original game graphics library"),
+            ("nvngx_dlss.dll", "original SR runtime"),
+            ("nvngx_dlssg.dll", "original FG runtime"),
+            ("sl.interposer.dll", "original interposer"),
+            ("sl.dlss_g.dll", "original FG plugin"),
+            (sm86_fg::INI_NAME, "; preserve original\n[Custom]\nKeep=1\n"),
+            ("user-mod.dll", "unrelated user data"),
+        ];
+        for (name, contents) in originals { fs::write(bin.join(name), contents).unwrap(); }
+        let mut payloads = PayloadBundle::create_mock(&root.join("payloads"));
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        payloads.sm86 = Some(runtime.block_on(sm86_fg::ensure_payload(&mut Vec::new())).unwrap());
+        let mut opts = DeployOptions {
+            game_name: Some("Synthetic SM86 integration test".into()),
+            game_dir: game.clone(), exe_path: exe, api: "DirectX 12".into(),
+            mfg_multiplier: 4, frame_gen_backend: Some(FrameGenBackend::DlssgSm86),
+            frame_gen_gpu: Some(GpuInfo { name: "NVIDIA GeForce RTX 3080".into(), vendor_id: 0x10de, device_id: 0, dedicated_video_memory: 0, is_rtx_40: false }),
+            ..Default::default()
+        };
+        // Preflight must leave the game unchanged when a slot has a foreign owner.
+        fs::write(bin.join("dbghelp.dll"), b"foreign mod").unwrap();
+        assert!(deploy_native_dlss5_with_bundle(&opts, &payloads).is_err());
+        assert!(crate::core::journal::read_manifest(&game).is_none());
+        assert_eq!(fs::read(bin.join("dxgi.dll")).unwrap(), originals[1].1.as_bytes());
+        fs::remove_file(bin.join("dbghelp.dll")).unwrap();
+
+        // Upgrade a real legacy-pinned installation. Legacy hashes remain
+        // recognized for ownership/recovery, but cannot be supplied as a new payload.
+        deploy_native_dlss5_with_bundle(&opts, &payloads).unwrap();
+        let legacy = root.join("legacy-payload");
+        for (name, source, hash) in sm86_fg::LEGACY_PROXIES {
+            let url = format!("https://raw.githubusercontent.com/sdli1995/dlssg_for_sm86/{}/{source}", sm86_fg::LEGACY_RELEASE_COMMIT);
+            runtime.block_on(crate::core::downloader::download_file_with_sha256(&url, &legacy.join(name), hash)).unwrap();
+            fs::copy(legacy.join(name), bin.join(name)).unwrap();
+            assert!(sm86_fg::is_proxy(&bin.join(name)));
+        }
+        assert!(sm86_fg::Sm86Payload { directory: legacy }.verify().is_err());
+        let legacy_ini = sm86_fg::configure_ini(originals[6].1, 2).unwrap();
+        fs::write(bin.join(sm86_fg::INI_NAME), &legacy_ini).unwrap();
+        let legacy_manifest = fs::read(crate::core::journal::backup_dir(&game).join("manifest.json")).unwrap();
+        assert!(crate::core::scan::scan_game_directory(&game).unwrap().mfg_unlock_installed);
+        fn fail_during_version_upgrade(opts: &DeployOptions, payloads: &PayloadBundle) -> Result<DeployResult, String> {
+            deploy_native_dlss5_inner(opts, payloads)?;
+            let root = opts.exe_path.parent().unwrap();
+            fs::copy(payloads.sm86.as_ref().unwrap().directory.join("version.dll"), root.join("version.dll")).unwrap();
+            Err("Simulated interruption during SM86 version upgrade".into())
+        }
+        let upgrade_error = deploy_with_framegen(&opts, &payloads, crate::core::install_routes::InstallRoute::Native, fail_during_version_upgrade).unwrap_err();
+        assert!(upgrade_error.contains("previous installation restored"), "{upgrade_error}");
+        for (name, _, hash) in sm86_fg::LEGACY_PROXIES {
+            assert_eq!(crate::core::downloader::compute_sha256(&bin.join(name)).unwrap(), hash);
+        }
+        assert_eq!(fs::read_to_string(bin.join(sm86_fg::INI_NAME)).unwrap(), legacy_ini);
+        assert_eq!(fs::read(crate::core::journal::backup_dir(&game).join("manifest.json")).unwrap(), legacy_manifest);
+
+        for deploy in [deploy_native_dlss5_with_bundle, deploy_native_dlss5_with_bundle, deploy_optiscaler_with_bundle, deploy_feeder_with_bundle] {
+            let result = deploy(&opts, &payloads).unwrap();
+            assert!(result.success);
+            for (name, _, hash) in sm86_fg::PROXIES {
+                assert_eq!(crate::core::downloader::compute_sha256(&bin.join(name)).unwrap(), hash);
+            }
+            assert!(!bin.join("renodx-mfgunlock.addon64").exists());
+            assert!(!bin.join("RTXMFG-Universal.json").exists());
+            assert_eq!(fs::read(bin.join("sl.interposer.dll")).unwrap(), originals[4].1.as_bytes());
+            let manifest = crate::core::journal::read_manifest(&game).unwrap();
+            assert_eq!(manifest.frame_gen_backend, Some(FrameGenBackend::DlssgSm86));
+            assert_eq!(manifest.frame_gen_proxies.len(), 4);
+            if manifest.route == "optiscaler" {
+                assert_eq!(get_ini(&fs::read_to_string(bin.join("OptiScaler.ini")).unwrap(), "FrameGen", "External"), Some("true".into()));
+            }
+        }
+        // A failure after the renderer and SM86 proxies/INI have changed must
+        // recover the entire previous installation, not uninstall it.
+        let before_manifest = fs::read(crate::core::journal::backup_dir(&game).join("manifest.json")).unwrap();
+        let before_files: Vec<_> = walkdir::WalkDir::new(&game).into_iter()
+            .filter_entry(|entry| entry.file_name() != "_DLSS5_Backup")
+            .map(|entry| entry.unwrap()).filter(|entry| entry.file_type().is_file())
+            .map(|entry| (entry.path().strip_prefix(&game).unwrap().to_path_buf(), fs::read(entry.path()).unwrap()))
+            .collect();
+        let local_payload = root.join("failure-payload");
+        fs::create_dir_all(&local_payload).unwrap();
+        let verified = payloads.sm86.as_ref().unwrap().directory.clone();
+        for name in sm86_fg::PROXIES.iter().map(|p| p.0).chain(std::iter::once(sm86_fg::NOTICE_NAME)) {
+            fs::copy(verified.join(name), local_payload.join(name)).unwrap();
+        }
+        payloads.sm86 = Some(sm86_fg::Sm86Payload { directory: local_payload.clone() });
+        fn fail_late(opts: &DeployOptions, payloads: &PayloadBundle) -> Result<DeployResult, String> {
+            let result = deploy_native_dlss5_inner(opts, payloads)?;
+            // Preflight already verified the payload. Emulate a source becoming
+            // unavailable just before the last tracked SM86 copy.
+            fs::remove_file(payloads.sm86.as_ref().unwrap().directory.join(crate::core::sm86_fg::NOTICE_NAME)).unwrap();
+            Ok(result)
+        }
+        fn fail_late_same_route(opts: &DeployOptions, payloads: &PayloadBundle) -> Result<DeployResult, String> {
+            let result = deploy_feeder_inner(opts, payloads)?;
+            fs::remove_file(payloads.sm86.as_ref().unwrap().directory.join(crate::core::sm86_fg::NOTICE_NAME)).unwrap();
+            Ok(result)
+        }
+        opts.mfg_multiplier = 2;
+        let failures: [(crate::core::install_routes::InstallRoute, fn(&DeployOptions, &PayloadBundle) -> Result<DeployResult, String>); 2] = [
+            (crate::core::install_routes::InstallRoute::Native, fail_late),
+            (crate::core::install_routes::InstallRoute::Feeder, fail_late_same_route),
+        ];
+        for (route, failing_renderer) in failures {
+        fs::copy(verified.join(sm86_fg::NOTICE_NAME), local_payload.join(sm86_fg::NOTICE_NAME)).unwrap();
+        let failure = deploy_with_framegen(&opts, &payloads, route, failing_renderer).unwrap_err();
+        assert!(failure.contains("previous installation restored"), "{failure}");
+        assert_eq!(fs::read(crate::core::journal::backup_dir(&game).join("manifest.json")).unwrap(), before_manifest);
+        for (rel, bytes) in &before_files { assert_eq!(fs::read(game.join(rel)).unwrap(), *bytes, "Failed reinstall changed {}", rel.display()); }
+        let after_count = walkdir::WalkDir::new(&game).into_iter()
+            .filter_entry(|entry| entry.file_name() != "_DLSS5_Backup")
+            .map(|entry| entry.unwrap()).filter(|entry| entry.file_type().is_file()).count();
+        assert_eq!(after_count, before_files.len(), "Failed reinstall left new files behind");
+        assert!(!crate::core::install_checkpoint::is_pending(&game));
+        }
+        payloads.sm86 = Some(sm86_fg::Sm86Payload { directory: verified });
+        opts.mfg_multiplier = 4;
+
+        // Copilot's slot-specific recognizer must also drive scan-time status.
+        assert!(crate::core::scan::scan_game_directory(&game).unwrap().mfg_unlock_installed);
+        fs::copy(bin.join("version.dll"), bin.join("winmm.dll")).unwrap();
+        assert!(!sm86_fg::is_proxy(&bin.join("winmm.dll")));
+        assert!(!crate::core::scan::scan_game_directory(&game).unwrap().mfg_unlock_installed);
+        assert!(deploy_native_dlss5_with_bundle(&opts, &payloads).is_err());
+        fs::copy(payloads.sm86.as_ref().unwrap().directory.join("winmm.dll"), bin.join("winmm.dll")).unwrap();
+
+        // Switch to Ada, then RTXMFG, then SM86: no two FG backends may coexist.
+        opts.frame_gen_backend = Some(FrameGenBackend::RenoDxAda);
+        assert!(deploy_native_dlss5_with_bundle(&opts, &payloads).is_err(), "Ada backend must reject an Ampere GPU");
+        opts.frame_gen_gpu.as_mut().unwrap().name = "NVIDIA GeForce RTX 4080".into();
+        deploy_native_dlss5_with_bundle(&opts, &payloads).unwrap();
+        for (name, _, _) in sm86_fg::PROXIES { assert!(!bin.join(name).exists()); }
+        assert_eq!(fs::read_to_string(bin.join(sm86_fg::INI_NAME)).unwrap(), originals[6].1);
+        opts.frame_gen_backend = Some(FrameGenBackend::RtxMfg);
+        deploy_optiscaler_with_bundle(&opts, &payloads).unwrap();
+        opts.frame_gen_backend = Some(FrameGenBackend::DlssgSm86);
+        opts.frame_gen_gpu.as_mut().unwrap().name = "NVIDIA GeForce RTX 3080".into();
+        deploy_optiscaler_with_bundle(&opts, &payloads).unwrap();
+        assert!(!bin.join("RTXMFG-Universal.json").exists());
+        fs::write(bin.join("version.dll"), b"changed externally").unwrap();
+        assert!(crate::core::journal::restore_game(&game).is_err());
+        assert_eq!(fs::read(bin.join("version.dll")).unwrap(), b"changed externally");
+        fs::copy(payloads.sm86.as_ref().unwrap().directory.join("version.dll"), bin.join("version.dll")).unwrap();
+        crate::core::journal::restore_game(&game).unwrap();
+        for (name, contents) in originals { assert_eq!(fs::read(bin.join(name)).unwrap(), contents.as_bytes(), "Original file was not restored: {name}"); }
+        for (name, _, _) in sm86_fg::PROXIES { assert!(!bin.join(name).exists()); }
+        assert!(!bin.join(sm86_fg::NOTICE_NAME).exists());
+        assert!(!crate::core::journal::has_backup_available(&game));
+        fs::remove_dir_all(root).unwrap();
+    }
 }

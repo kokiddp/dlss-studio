@@ -638,7 +638,7 @@ pub fn clean_untracked_mods_with_exe(game_dir: &Path, exe_path: Option<&Path>) -
     let history = read_or_backfill_added_history(game_dir);
     for rel in &history.files {
         let target_file = resolve_target_path(game_dir, rel);
-        if target_file.exists() && fs::remove_file(&target_file).is_ok() {
+        if target_file.exists() && historical_file_is_ours(&target_file) && fs::remove_file(&target_file).is_ok() {
             removed.push(rel.clone());
         }
     }
@@ -652,7 +652,7 @@ pub fn clean_untracked_mods_with_exe(game_dir: &Path, exe_path: Option<&Path>) -
     if let Some(manifest) = read_manifest(game_dir).or_else(|| read_latest_done_manifest(game_dir)) {
         for rel in &manifest.added {
             let target_file = resolve_target_path(game_dir, rel);
-            if target_file.exists() && fs::remove_file(&target_file).is_ok() {
+            if target_file.exists() && historical_file_is_ours(&target_file) && fs::remove_file(&target_file).is_ok() {
                 if !removed.contains(rel) {
                     removed.push(rel.clone());
                 }
@@ -767,6 +767,18 @@ pub fn clean_untracked_mods_with_exe(game_dir: &Path, exe_path: Option<&Path>) -
     }
 
     Ok(removed)
+}
+
+/// Historical purges delete by name. Proxy slots (version.dll, winmm.dll, ...) are
+/// shared with other mods, so a proxy is removed only while it is still recognized as
+/// a Studio-deployed hook (SM86, OptiScaler, ReShade, RTXMFG). SM86 config/notices are
+/// left to the exact journaled path (remove_managed_sm86/restore).
+fn historical_file_is_ours(path: &Path) -> bool {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
+    if crate::core::sm86_fg::PROXIES.iter().any(|p| p.0 == name) {
+        return is_proxy_hook(path);
+    }
+    name != crate::core::sm86_fg::INI_NAME && name != crate::core::sm86_fg::NOTICE_NAME.to_ascii_lowercase()
 }
 
 pub fn restore_game(game_dir: &Path) -> std::io::Result<bool> {
@@ -890,7 +902,7 @@ fn restore_game_impl(game_dir: &Path, rollback: bool) -> std::io::Result<bool> {
                         if let Ok(past_m) = serde_json::from_str::<ActiveManifest>(&content) {
                             for rel in &past_m.added {
                                 let target_file = resolve_target_path(game_dir, rel);
-                                if target_file.exists() {
+                                if target_file.exists() && historical_file_is_ours(&target_file) {
                                     let _ = fs::remove_file(&target_file);
                                     crate::core::logger::debug("restore", &format!("Removed historically added file: {}", target_file.display()));
                                 }
@@ -911,7 +923,7 @@ fn restore_game_impl(game_dir: &Path, rollback: bool) -> std::io::Result<bool> {
         let history = read_or_backfill_added_history(game_dir);
         for rel in &history.files {
             let target_file = resolve_target_path(game_dir, rel);
-            if target_file.exists() {
+            if target_file.exists() && historical_file_is_ours(&target_file) {
                 let _ = fs::remove_file(&target_file);
                 crate::core::logger::debug("restore", &format!("Removed historically added file from cumulative history: {}", target_file.display()));
             }
@@ -1112,6 +1124,23 @@ mod tests {
         assert!(!game.join("reshade-shaders/installed.fx").exists());
         assert_eq!(fs::read(game.join("reshade-shaders/user.fx")).unwrap(), b"user file");
         assert!(!has_backup_available(&game));
+        fs::remove_dir_all(game).unwrap();
+    }
+
+    #[test]
+    fn historical_purge_keeps_foreign_mod_in_former_sm86_proxy_slot() {
+        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let game = std::env::temp_dir().join(format!("journal-history-foreign-{stamp}"));
+        fs::create_dir_all(&game).unwrap();
+        // An earlier SM86 install recorded these names in the cumulative history.
+        record_added_history(&game, &["version.dll".into(), "dlssg_sm86.ini".into()], &[]).unwrap();
+        // Later another mod owns the slot, and the user created their own config.
+        fs::write(game.join("version.dll"), b"another mod").unwrap();
+        fs::write(game.join("dlssg_sm86.ini"), b"user config").unwrap();
+        save_manifest(&game, &ActiveManifest { route: "native".into(), ..Default::default() }).unwrap();
+        restore_game(&game).unwrap();
+        assert_eq!(fs::read(game.join("version.dll")).unwrap(), b"another mod");
+        assert_eq!(fs::read(game.join("dlssg_sm86.ini")).unwrap(), b"user config");
         fs::remove_dir_all(game).unwrap();
     }
 

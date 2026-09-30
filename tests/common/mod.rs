@@ -77,3 +77,18 @@ pub fn create_minimal_pe64_bytes() -> Vec<u8> {
 
     bytes
 }
+
+/// Minimal PE32+ image carrying `marker` in its body. Shader-tool DLLs are not
+/// renderer evidence, so sibling-API tests need a real PE engine DLL.
+#[allow(dead_code)]
+pub fn graphics_pe_fixture(marker: &[u8]) -> Vec<u8> {
+    let mut data = vec![0u8; 4096];
+    data[0..2].copy_from_slice(b"MZ");
+    data[0x3C..0x40].copy_from_slice(&0x80u32.to_le_bytes());
+    data[0x80..0x84].copy_from_slice(b"PE\0\0");
+    data[0x84..0x86].copy_from_slice(&0x8664u16.to_le_bytes());
+    data[0x94..0x96].copy_from_slice(&0xF0u16.to_le_bytes());
+    data[0x98..0x9A].copy_from_slice(&0x020Bu16.to_le_bytes());
+    data[1024..1024 + marker.len()].copy_from_slice(marker);
+    data
+}

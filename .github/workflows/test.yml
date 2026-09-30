@@ -15,7 +15,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Check all Windows targets
         run: cargo check --locked --all-targets
+      # Code lives in the library since upstream 2.0; integration tests are under tests/.
       - name: Run tests without game payload downloads
-        run: cargo test --locked --bin dlss-studio
-      - name: Verify SM86 0.3.3 upgrade and 0.3.4 deployment lifecycle
-        run: cargo test --locked --bin dlss-studio sm86_verified_payload_lifecycle -- --ignored --nocapture
+        run: cargo test --locked --workspace
+      - name: Verify SM86 0.3.4 upgrade and 0.3.5 deployment lifecycle
+        run: cargo test --locked --lib sm86_verified_payload_lifecycle -- --ignored --nocapture

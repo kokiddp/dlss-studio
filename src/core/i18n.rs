@@ -2460,20 +2460,6 @@ pub fn t<'a>(lang: &str, key: &'a str) -> &'a str {
         ("hi", "status_downloading_components") => "घटक डाउनलोड हो रहे हैं...",
         (_, "status_downloading_components") => "Downloading components...",
 
-        ("de", "status_checking_components") => "Komponenten werden überprüft...",
-        ("es", "status_checking_components") => "Comprobando componentes...",
-        ("fr", "status_checking_components") => "Vérification des composants...",
-        ("it", "status_checking_components") => "Verifica componenti in corso...",
-        ("pt", "status_checking_components") => "Verificando componentes...",
-        ("ru", "status_checking_components") => "Проверка компонентов...",
-        ("zh", "status_checking_components") => "正在检查核心组件...",
-        ("ja", "status_checking_components") => "コンポーネントを確認中...",
-        ("ko", "status_checking_components") => "구성 요소 확인 중...",
-        ("pl", "status_checking_components") => "Sprawdzanie komponentów...",
-        ("tr", "status_checking_components") => "Bileşenler kontrol ediliyor...",
-        ("ar", "status_checking_components") => "جارٍ التحقق من المكونات...",
-        ("hi", "status_checking_components") => "घटकों की जाँच हो रही है...",
-        (_, "status_checking_components") => "Checking components...",
 
         // --- status_download_failed ---
         ("de", "status_download_failed") => "Download unvollständig",

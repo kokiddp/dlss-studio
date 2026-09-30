@@ -3094,6 +3094,15 @@ async fn deploy_or_restore_payload(
             nr_style_enabled: opts.nr_style_enabled,
         };
 
+        // Deployment only accepts a cached, verified SM86 payload; fetch it first.
+        if is_sm86 {
+            let mut lines = Vec::new();
+            if let Err(err) = crate::core::sm86_fg::ensure_payload(&mut lines).await {
+                status_banner.set(Some(format!("Installation failed: {}", err)));
+                return false;
+            }
+        }
+
         let b_choice = backend_choice.to_string();
         let r_choice = route_choice.to_string();
 

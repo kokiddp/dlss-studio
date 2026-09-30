@@ -58,8 +58,9 @@ fn test_prune_log_file_custom_path() {
     let custom_log = temp_dir.path().join("big-picture.log");
 
     let old_entry = "[2020-01-01 12:00:00.000] [INFO] [bp::ui] Old stale entry\n";
-    let new_entry = "[2026-09-20 12:00:00.000] [INFO] [bp::ui] Fresh entry\n";
-    fs::write(&custom_log, format!("{}{}", old_entry, new_entry)).unwrap();
+    // Stamp the fresh entry with the current time so the test does not expire.
+    fs::write(&custom_log, old_entry).unwrap();
+    log_to_file(&custom_log, "INFO", "bp::ui", "Fresh entry");
 
     prune_log_file(&custom_log);
 

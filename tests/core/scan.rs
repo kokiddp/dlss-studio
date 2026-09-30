@@ -769,20 +769,19 @@ use std::path::{Path, PathBuf};
         // Write dummy exe
         fs::write(temp_dir.join("Game_rmdutggamepass_f.exe"), b"MZ dummy exe").unwrap();
 
-        // Write dxcompiler.dll (DX12 compiler marker)
+        // Shader tools alone do not identify the renderer (DXC also targets Vulkan).
         fs::write(temp_dir.join("dxcompiler.dll"), b"MZ dxcompiler").unwrap();
         fs::write(temp_dir.join("dxil.dll"), b"MZ dxil").unwrap();
 
-        // Write sibling d3d_rmdutggamepass_f.dll with D3D12CreateDevice marker
-        let mut d3d_dll = vec![0u8; 4096];
-        d3d_dll[100..118].copy_from_slice(b"D3D12CreateDevice\0");
+        // Write sibling d3d_rmdutggamepass_f.dll (a real PE) with D3D12CreateDevice marker
+        let d3d_dll = crate::common::graphics_pe_fixture(b"D3D12CreateDevice\0");
         fs::write(temp_dir.join("d3d_rmdutggamepass_f.dll"), &d3d_dll).unwrap();
 
         // Write dummy DLSS dll
         fs::write(temp_dir.join("nvngx_dlss.dll"), b"MZ dlss").unwrap();
 
         let sibling_api = detect_sibling_api(&temp_dir);
-        assert_eq!(sibling_api, Some("DirectX 12".to_string()), "detect_sibling_api must detect DirectX 12 via dxcompiler and sibling d3d dll");
+        assert_eq!(sibling_api, Some("DirectX 12".to_string()), "detect_sibling_api must detect DirectX 12 via the sibling engine DLL");
 
         let game = scan_game_directory(&temp_dir).expect("Synthetic Control PCGP must scan");
         assert_eq!(game.name, "Control PCGP");
