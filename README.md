@@ -1,10 +1,10 @@
-# DLSS 5 STUDIO ⚡ v1.0.7
+# DLSS 5 STUDIO ⚡ v2.0.1
 
 > **A blisteringly fast, low-memory utility built in pure native Rust to enable and unlock DLSS, Neural Reconstruction, and 4x Frame Generation across your PC games while preserving pristine graphical fidelity.**
 >
 > _Supports **GeForce RTX GPUs (20, 30, and 40-Series)** for DLSS upscaling and OptiScaler Pre-SR, **4x Multi-Frame Generation unlocking for RTX 40-Series**, and **experimental RTX 30-Series Frame Generation** in compatible x64/D3D12 games with native DLSS-G._
 
-[![Version](https://img.shields.io/badge/version-1.0.7-orange.svg)](#)
+[![Version](https://img.shields.io/badge/version-2.0.1-orange.svg)](#)
 [![Platform](<https://img.shields.io/badge/platform-Windows%2010%20%7C%2011%20(64--bit)-blue.svg>)](#)
 [![Language](https://img.shields.io/badge/language-100%25%20Pure%20Rust-red.svg)](#)
 [![i18n](https://img.shields.io/badge/i18n-14%20Languages-yellow.svg)](#)
@@ -17,7 +17,7 @@
 Built with [Dioxus](https://dioxuslabs.com/) and direct Win32 APIs, it eliminates heavy web-wrapper and Electron stacks—launching in under 200ms and consuming under 20 MB of RAM.
 
 <p align="center">
-  <img src="assets/preview-dashboard.jpg" alt="DLSS 5 Studio Dashboard Overview" width="850">
+  <img src="assets/preview-dashboard.webp" alt="DLSS 5 Studio Dashboard Overview" width="850">
 </p>
 
 ---
@@ -29,11 +29,11 @@ Built with [Dioxus](https://dioxuslabs.com/) and direct Win32 APIs, it eliminate
 - **Bypass RTX 50-Series Driver Locks**: NVIDIA officially restricts 3x and 4x Multi-Frame Generation in drivers to RTX 50-Series hardware. DLSS 5 STUDIO unlocks 3x and 4x multipliers on GeForce RTX 40-Series GPUs.
 - **Native DLSS-G Interception**: Leverages RenoDX hook add-ons (`renodx-mfgunlock.addon64`) to intercept Streamline Frame Generation contracts on games with native Frame Generation code (`sl.dlss_g.dll`, `nvngx_dlssg.dll`).
 - **Honest Hardware & API Gating**: Automatically detects whether a game's engine has native Frame Generation or only DLSS Super Resolution (e.g. _Baldur's Gate 3_), and strictly gates MFG availability on DirectX 11 executables (`bg3_dx11.exe`) where Streamline Frame Generation is unsupported.
-- **Experimental RTX 30 Backend**: Opt-in DLSSG SM86 on Windows x64/D3D12 games with original DLSS-G integration. Choose a 2x, 3x, or 4x ceiling; the game controls the actual Frame Generation request. Native, Feeder, and OptiScaler routes share the same eligibility checks.
+- **Experimental RTX 30 Backend**: Opt-in DLSSG SM86 on Windows x64/D3D12 games with original DLSS-G integration. Choose a 2x–6x ceiling; the game controls the actual Frame Generation request. Native, Feeder, and OptiScaler routes share the same eligibility checks.
 - **Verified External Runtime**: Downloads a pinned SM86 version with SHA-256 verification and upstream notices. Installation checks all four proxy slots and rejects conflicts before changing game files. See [RTX 30 compatibility and setup](#-rtx-30-frame-generation).
 
 <p align="center">
-  <img src="assets/preview-cyberpunk-mfg.png" alt="Cyberpunk 2077 4x Multi-Frame Generation Unlock" width="620">
+  <img src="assets/preview-cyberpunk-mfg.webp" alt="Cyberpunk 2077 4x Multi-Frame Generation Unlock" width="620">
 </p>
 
 ### 2. 🔬 OptiScaler DLSS-NR & Pre-SR Multipass
@@ -43,10 +43,38 @@ Built with [Dioxus](https://dioxuslabs.com/) and direct Win32 APIs, it eliminate
 - **GPU-Aware Frame Generation**: Uses standalone RTXMFG on compatible RTX 40 configurations. On eligible RTX 30 configurations, SM86 supplies external Frame Generation while OptiScaler retains the game's Streamline stack; this combination still requires real-game validation.
 
 <p align="center">
-  <img src="assets/preview-bg3-presr.png" alt="Baldur's Gate 3 OptiScaler Pre-SR Multipass Clarity" width="620">
+  <img src="assets/preview-bg3-presr.webp" alt="Baldur's Gate 3 OptiScaler Pre-SR Multipass Clarity" width="620">
 </p>
 
-### 3. 🎯 Flexible Rendering Backends & Routes
+### 3. 🎮 10-Foot Big Picture Mode & Moonlight / Apollo Couch Streaming (v2.0)
+
+DLSS Studio v2.0 introduces an ultra-responsive, console-grade **10-Foot Big Picture Mode** built from the ground up for living room 4K HDR TVs, handheld devices, and Moonlight remote game streaming:
+
+- **Native XInput Gamepad Navigation**: Pure Rust sub-millisecond controller polling with instant layout feedback for Xbox, PlayStation, and Moonlight virtual gamepads. Features quick store switching (`LB`/`RB`), fluid card selection, and tactile controller glyph hints.
+- **Deep Game Inspector & Tuning Modal**: Inspect games directly from your couch. Features one-click **Apply & Play**, separate **Patch** and **Play** actions, dynamic binary executable cycling (`bg3.exe` vs `bg3_dx11.exe`), real-time route advisory warnings, and on-the-fly preset tuning (Pre-SR Multipass, Neural Rendering Style, 4x Multi-Frame Generation).
+- **Vibepollo / Apollo / Sunshine Streaming Integration**: Automatically discovers local Sunshine and Apollo host configurations. A single toggle in Settings registers DLSS Studio Big Picture Mode (`--big-picture`) directly into `apps.json` with embedded box art, enabling zero-config streaming launches straight from Moonlight clients.
+
+<p align="center">
+  <img src="assets/preview-bp-grid.webp" alt="DLSS 5 Studio Big Picture Mode Game Grid" width="720">
+</p>
+
+<p align="center">
+  <img src="assets/preview-bp-inspector.webp" alt="Big Picture Inline Inspector and Preset Tuning" width="720">
+</p>
+
+#### 📺 Vibepollo & Apollo / Sunshine Streaming Integration
+
+Stream DLSS Studio Big Picture mode seamlessly to any Moonlight client (handhelds, Apple TV, Smart TVs, Android/iOS) with automatic host registration:
+
+<p align="center">
+  <img src="assets/preview-bp-vibepollo.webp" alt="Vibepollo and Apollo Streaming Integration Setting" width="720">
+</p>
+
+<p align="center">
+  <img src="assets/preview-bp-apollo-apps.webp" alt="Apollo / Sunshine Applications Integration showing DLSS Studio registered" width="720">
+</p>
+
+### 4. 🎯 Flexible Rendering Backends & Routes
 
 - **ReShade Backend**:
   - **`Native DLSS (RenoDX)`**: For DirectX 12 games with native DLSS pipelines. Hooks into D3D12 NGX vtables and enables 4x MFG unlock.
@@ -56,7 +84,7 @@ Built with [Dioxus](https://dioxuslabs.com/) and direct Win32 APIs, it eliminate
 - **Route Advisories & Deployed Settings**: Studio 1.0.6 keeps rendering routes selectable, highlights incompatible choices, and provides an explicit **Force Override** for renderer advisories. The game sheet reflects the deployed configuration, including the SM86 multiplier ceiling. Frame Generation eligibility and file-safety checks remain mandatory.
 - **Seamless Cross-Route Hot-Swapping**: Switch freely between ReShade (Native/Feeder) and OptiScaler with a single click. DLSS 5 STUDIO automatically unregisters Vulkan implicit layers, removes conflicting proxy DLLs, and deploys the new payload while carrying forward the original vanilla game backups.
 
-### 4. 🚀 Universal Multi-Store Game Scanner
+### 5. 🚀 Universal Multi-Store Game Scanner
 
 Scans and organizes your games automatically without manual configuration:
 
@@ -66,7 +94,7 @@ Scans and organizes your games automatically without manual configuration:
 - **GOG Galaxy**: Inspects `GOG.com\Games` registry trees and `goggame-*.info` playtasks.
 - **Custom Folders & Manual Executables**: Add any custom game folder or executable with instant automatic Steam CDN box art resolution, smart nested directory climbing (e.g. `bin/x64` auto-resolving to the authentic parent title), fuzzy title boundary splitting, on-demand artwork refresh, and persistent caching.
 
-### 5. 🛡️ Bulletproof Backup, Rollback & Process Safety
+### 6. 🛡️ Bulletproof Backup, Rollback & Process Safety
 
 - **Atomic Rollback Journals**: Every modification automatically creates a snapshot in `_DLSS5_Backup/originals/` before touching any game files.
 - **Vanilla Backup Continuity**: Switching between routes carries forward the genuine unmodded game files through arbitrary successive swaps.
@@ -76,7 +104,7 @@ Scans and organizes your games automatically without manual configuration:
 - **Process Guarding**: Inspects running processes via native Win32 `Toolhelp32` snapshots, blocking mod deployment or restoration if the game is running.
 - **Anti-Cheat Detection**: Detects EasyAntiCheat, BattlEye, and Vanguard, warning you before touching protected titles.
 
-### 6. 🌍 Multilingual Localization (14 Languages)
+### 7. 🌍 Complete Multilingual Localization (14 Languages)
 
 - **14 Supported Languages**: English, Deutsch (German), Español (Spanish), Français (French), Italiano (Italian), Português (Portuguese), Русский (Russian), 简体中文 (Simplified Chinese), 日本語 (Japanese), 한국어 (Korean), Polski (Polish), Türkçe (Turkish), العربية (Arabic with full RTL layout support), and हिन्दी (Hindi).
 - **Reactive Dynamic Switching**: Instantly switch languages anytime from the header selector or Settings. All views, sheets, specs, action badges, and tooltips update in real-time with zero app restart.
@@ -84,12 +112,12 @@ Scans and organizes your games automatically without manual configuration:
 - **Localized History & Tooltips**: Fully translated modification history tables, dynamic change counts (`0 replaced, 5 added`), action badges, and localized play button tooltips (`Launch {game}`).
 - **Experimental UI**: The new Frame Generation backend labels, SM86 instructions, and unsupported-state explanations currently use English.
 
-### 7. 🪶 100% Pure Rust Performance
+### 8. 🪶 100% Pure Rust Performance
 
 | Metric                   | Traditional Web / Electron Apps | **DLSS 5 STUDIO**            | Advantage                      |
 | :----------------------- | :------------------------------ | :--------------------------- | :----------------------------- |
 | **Idle Memory (RAM)**    | 350 MB – 600 MB                 | **~20 MB**                   | **95% less RAM**               |
-| **Executable Size**      | 120 MB – 250 MB                 | **5.9 MB**                   | **97% smaller**                |
+| **Executable Size**      | 120 MB – 250 MB                 | **7.0 MB**                   | **96% smaller**                |
 | **Startup Time**         | 2.5s – 6.0s                     | **< 200ms**                  | **Instantaneous**              |
 | **Window Dragging**      | Emulated / CSS Drag Regions     | **Native Win32 `HTCAPTION`** | Fluid Tao window management    |
 | **Runtime Dependencies** | Node.js, Chromium, PowerShell   | **None (Pure Win32)**        | Standalone portable executable |
@@ -129,14 +157,19 @@ The release links below point to the original upstream project and **do not incl
 ## 🛠️ How to Use
 
 1. **Launch DLSS 5 STUDIO**: Your installed games across Steam, Xbox Game Pass, Epic Games, and GOG will populate automatically.
-2. **Select a Game**: Click on any game card to open its detail sheet.
+2. **Desktop Mode — Select a Game**: Click on any game card to open its detail sheet.
 3. **Choose Your Configuration**:
    - Select your **Rendering backend** (`ReShade` or `OptiScaler DLSS-NR`).
    - If using ReShade, select your **Installation route** (`Native DLSS (RenoDX)` or `DLSS 5 Feeder`).
    - If supported by your hardware and game engine, toggle **`Pre-SR Multipass`** (`1x`, `2x`, or `3x` passes) or **`Frame Generation`**. The FG control identifies the selected backend and explains unsupported configurations.
-   - For RTX 30, opt into **`DLSSG SM86 (experimental, RTX 30)`** and choose a **2x, 3x, or 4x ceiling**. The installer downloads and verifies the runtime when selected.
+   - For RTX 30, opt into **`DLSSG SM86 (experimental, RTX 30)`** and choose a **2x–6x ceiling** (5x/6x require SM86 0.3.5+). The installer downloads and verifies the runtime when selected.
 4. **Click "Install DLSS 5"** (ensuring the game is closed).
-5. **Launch Your Game**: Launch via the "Launch Game" button or your regular launcher. For SM86, enable DLSS Frame Generation in the game's own settings. To revert, close the game and click **"Restore originals"**.
+5. **Launch Your Game**: Launch via the "Launch Game" button or your regular launcher. For SM86, enable DLSS Frame Generation in the game's own settings.
+6. **10-Foot Big Picture Mode**:
+   - Click the **TV icon** in the top navigation bar or launch via the CLI using `dlss-studio.exe --big-picture`.
+   - Alternatively, launch directly from your TV or couch via **Moonlight** using the Apollo / Sunshine integration!
+   - Use any Xbox, PlayStation, or virtual controller to browse games, tune routes, cycle executables, and launch your titles with a single button press.
+7. **Revert or Restore**: Click **"Restore originals"** (or use the gamepad `CLEAN` option) at any time to return game files to their unmodded state.
 
 ---
 
@@ -156,7 +189,7 @@ This fork implements [dlssg_for_sm86](https://github.com/sdli1995/dlssg_for_sm86
 
 | GPU and game | Rendering route | Managed Frame Generation backend |
 | :--- | :--- | :--- |
-| RTX 30, x64, D3D12, original native DLSS-G | Native DLSS / RenoDX, Feeder, or OptiScaler | DLSSG SM86, with 2x/3x/4x ceilings |
+| RTX 30, x64, D3D12, original native DLSS-G | Native DLSS / RenoDX, Feeder, or OptiScaler | DLSSG SM86, with 2x–6x ceilings |
 | RTX 40, supported game | Native DLSS / RenoDX or Feeder | RenoDX Ada MFG |
 | RTX 40, supported game | OptiScaler | Standalone RTXMFG |
 | RTX 30 with DX11, Vulkan, 32-bit, or no native DLSS-G | Any | SM86 unavailable |
@@ -164,11 +197,11 @@ This fork implements [dlssg_for_sm86](https://github.com/sdli1995/dlssg_for_sm86
 
 SM86 requires the game's original `nvngx_dlssg.dll` or `sl.dlss_g.dll`. Super Resolution's `sl.dlss.dll` and files added by Studio do not establish native FG support. Choosing Feeder does not remove this requirement. Unknown or ambiguous GPU/API detection leaves the feature unavailable.
 
-The 2x/3x/4x UI ceilings map to `MaxGeneratedFrames=1/2/3`. Studio configures optimized mode, the automatic compatibility preset, bundled runtime, and ordinary logging while preserving unrelated INI settings. A ceiling does not force the game to request that multiplier.
+The 2x–6x UI ceilings map to `MaxGeneratedFrames=1–5`. Studio configures optimized mode, the automatic compatibility preset, bundled runtime, and ordinary logging while preserving unrelated INI settings. A ceiling does not force the game to request that multiplier.
 
 ### Installation, conflicts, and restore
 
-- SM86 0.3.4 is pinned to upstream commit `196fcb61ef414992a6bef2d237ff609aab09f0d9`. Each DLL and the upstream notices are SHA-256 verified in a separate versioned cache. Existing Studio-managed 0.3.3 installations can be upgraded in place or restored; new installs always use 0.3.4.
+- SM86 0.3.5 is pinned to upstream commit `9621db573e07ed54f50c15bbb585ed9a7bdfac28`. Each DLL and the upstream notices are SHA-256 verified in a separate versioned cache. Existing Studio-managed 0.3.4 installations can be upgraded in place or restored; new installs always use 0.3.5.
 - Installation requires the complete, distinct upstream proxy set: `version.dll`, `winmm.dll`, `dbghelp.dll`, and `dinput8.dll`. Foreign files block installation. A previous Studio-managed backend may be replaced only when its bytes match the expected payload.
 - Only one managed FG backend is installed at a time. SM86 does not use `dxgi.dll` or `d3d12.dll` as its proxy.
 - Backend changes, reinstallations, and **Restore originals** retain original backups and track introduced files. If a completed installation's SM86 proxy has changed externally, resolve the conflict before switching or restoring.
