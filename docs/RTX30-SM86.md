@@ -30,12 +30,15 @@ added or OptiScaler's own copies inside `OptiScaler/`:
 
 | Upscaler | DLL in the deployment, executable, or game directory |
 | --- | --- |
-| DLSS Super Resolution | `nvngx_dlss.dll` |
+| DLSS Super Resolution 2.0+ | `nvngx_dlss.dll` (DLSS 1.x is refused) |
 | XeSS | `libxess.dll` |
 | FSR 2 | `ffx_fsr2_api_dx12_x64.dll` |
 | FSR 3.1 / FidelityFX API | `amd_fidelityfx_dx12.dll` or `amd_fidelityfx_loader_dx12.dll` |
 
-Statically linked FSR has no DLL to detect and is refused. Studio then:
+Statically linked FSR has no DLL to detect and is refused. DLSS 1.x integrations
+(e.g. Monster Hunter: World, Battlefield V) do not provide the DLSS 2+
+jitter/motion-vector inputs OptiScaler needs, and an unreadable DLSS version
+fails closed. Studio then:
 
 - writes `FGInput=upscaler`, `FGOutput=dlssg`, `FGNvngxReplacement=None` and
   `[OptiFG] HUDFix=true` into `OptiScaler.ini`, so OptiScaler requests DLSS-G

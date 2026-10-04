@@ -72,7 +72,7 @@ pub fn framegen_capability(
             return reject("RTX 30 Frame Generation without the game's original nvngx_dlssg.dll or sl.dlss_g.dll requires the OptiScaler route (experimental DLSS-G injection).");
         }
         if !has_upscaler_inputs(game) {
-            return reject("RTX 30 Frame Generation injection requires the game's own upscaler (DLSS, XeSS, FSR 2 or FidelityFX API DLL) as OptiScaler input.");
+            return reject("RTX 30 Frame Generation injection requires the game's own upscaler (DLSS 2+, XeSS, FSR 2 or FidelityFX API DLL) as OptiScaler input; DLSS 1.x is not supported.");
         }
         if has_game_streamline(game) {
             return reject("RTX 30 Frame Generation injection is not available for games that ship their own Streamline (sl.interposer.dll) without DLSS-G.");
@@ -134,13 +134,25 @@ pub fn sm86_injection(game_dir: &Path) -> Result<Option<Sm86Injection>, String> 
 }
 
 pub fn sm86_injection_for(game: &GameEntry) -> Option<Sm86Injection> {
-    (!has_native_dlssg(game)).then(|| Sm86Injection { needs_dlss_runtime: !game.has_native_dlss() })
+    (!has_native_dlssg(game)).then(|| Sm86Injection { needs_dlss_runtime: !has_dlss2_input(game) })
 }
 
 /// OptiScaler ships its own XeSS/FFX DLLs, but only inside OptiScaler/,
 /// which is never a DLL root. Journaled files are not the game's.
 fn has_upscaler_inputs(game: &GameEntry) -> bool {
-    game.has_native_dlss() || game.has_game_dll(UPSCALER_DLLS_DX12)
+    has_dlss2_input(game) || game.has_game_dll(UPSCALER_DLLS_DX12)
+}
+
+/// DLSS 1.x integrations (e.g. Monster Hunter: World, Battlefield V) do not
+/// pass the jitter/motion-vector contract of DLSS 2+, so OptiScaler cannot
+/// build Frame Generation inputs from them. Unknown versions fail closed.
+fn has_dlss2_input(game: &GameEntry) -> bool {
+    game.has_native_dlss()
+        && game.dlss_version.as_deref()
+            .and_then(|v| v.split(['.', ',']).next())
+            .and_then(|major| major.trim().parse::<u32>().ok())
+            .map(|major| major >= 2)
+            .unwrap_or(false)
 }
 
 /// A second Streamline instance (OptiScaler's) next to the game's own is
@@ -292,6 +304,27 @@ mod tests {
             assert_eq!(sm86_injection_for(&game), Some(Sm86Injection { needs_dlss_runtime: true }));
             std::fs::remove_dir_all(&game.dir).unwrap();
         }
+    }
+
+    #[test]
+    fn dlss_1_is_not_an_injection_input() {
+        // Monster Hunter: World ships nvngx_dlss.dll 1.1.13 and no other upscaler.
+        let mut game = sr_only_game("dlss1");
+        game.dlss_version = Some("1.1.13.0".into());
+        game.files[0].version = Some("1.1.13.0".into());
+        let capability = framegen_capability(&game, &gpu("3080"), InstallRoute::OptiScaler);
+        assert_eq!(capability.backend, FrameGenBackend::None);
+        assert!(capability.reason.unwrap().contains("DLSS 1.x"));
+        // With XeSS beside it, OptiScaler must get Studio's DLSS 2+ runtime
+        // instead of the game's DLSS 1 DLL.
+        std::fs::write(game.dir.join("libxess.dll"), b"game upscaler").unwrap();
+        assert!(framegen_capability(&game, &gpu("3080"), InstallRoute::OptiScaler).injected);
+        assert_eq!(sm86_injection_for(&game), Some(Sm86Injection { needs_dlss_runtime: true }));
+        // An unreadable version fails closed.
+        std::fs::remove_file(game.dir.join("libxess.dll")).unwrap();
+        game.dlss_version = None;
+        assert!(framegen_capability(&game, &gpu("3080"), InstallRoute::OptiScaler).reason.is_some());
+        std::fs::remove_dir_all(&game.dir).unwrap();
     }
 
     #[test]

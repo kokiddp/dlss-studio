@@ -3139,7 +3139,9 @@ mod tests {
         executable.resize(10000, 0);
         executable[1000..1017].copy_from_slice(b"D3D12CreateDevice");
         fs::write(game.join("SrOnlyGame.exe"), executable).unwrap();
-        fs::write(game.join("nvngx_dlss.dll"), b"original SR runtime").unwrap();
+        // Any real PE with a 2+ file version stands in for a DLSS 2+ runtime;
+        // DLSS 1.x and unversioned files are refused as injection inputs.
+        fs::copy(r"C:\Windows\System32\kernel32.dll", game.join("nvngx_dlss.dll")).unwrap();
         (root, game)
     }
 
@@ -3172,7 +3174,7 @@ mod tests {
         assert_eq!(crate::core::framegen::sm86_injection(&game).unwrap(), Some(crate::core::framegen::Sm86Injection { needs_dlss_runtime: false }));
         crate::core::journal::restore_game(&game).unwrap();
         assert!(!game.join("OptiScaler").join("streamline").join("sl.dlss_g.dll").exists());
-        assert_eq!(fs::read(game.join("nvngx_dlss.dll")).unwrap(), b"original SR runtime");
+        assert_eq!(fs::read(game.join("nvngx_dlss.dll")).unwrap(), fs::read(r"C:\Windows\System32\kernel32.dll").unwrap());
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -3410,7 +3412,7 @@ mod tests {
         for (name, _, _) in sm86_fg::PROXIES { assert!(!inject_game.join(name).exists()); }
         assert!(!inject_game.join("OptiScaler.ini").exists());
         assert!(!inject_game.join("OptiScaler").join("streamline").join("sl.dlss_g.dll").exists());
-        assert_eq!(fs::read(inject_game.join("nvngx_dlss.dll")).unwrap(), b"original SR runtime");
+        assert_eq!(fs::read(inject_game.join("nvngx_dlss.dll")).unwrap(), fs::read(r"C:\Windows\System32\kernel32.dll").unwrap());
         fs::remove_dir_all(inject_root).unwrap();
         fs::remove_dir_all(root).unwrap();
     }
