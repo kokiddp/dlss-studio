@@ -29,7 +29,7 @@ Built with [Dioxus](https://dioxuslabs.com/) and direct Win32 APIs, it eliminate
 - **Bypass RTX 50-Series Driver Locks**: NVIDIA officially restricts 3x and 4x Multi-Frame Generation in drivers to RTX 50-Series hardware. DLSS 5 STUDIO unlocks 3x and 4x multipliers on GeForce RTX 40-Series GPUs.
 - **Native DLSS-G Interception**: Leverages RenoDX hook add-ons (`renodx-mfgunlock.addon64`) to intercept Streamline Frame Generation contracts on games with native Frame Generation code (`sl.dlss_g.dll`, `nvngx_dlssg.dll`).
 - **Honest Hardware & API Gating**: Automatically detects whether a game's engine has native Frame Generation or only DLSS Super Resolution (e.g. _Baldur's Gate 3_), and strictly gates MFG availability on DirectX 11 executables (`bg3_dx11.exe`) where Streamline Frame Generation is unsupported.
-- **Experimental RTX 30 Backend**: Opt-in DLSSG SM86 on Windows x64/D3D12 games with original DLSS-G integration. Choose a 2x–6x ceiling; the game controls the actual Frame Generation request. Native, Feeder, and OptiScaler routes share the same eligibility checks.
+- **Experimental RTX 30 Backend**: Opt-in DLSSG SM86 on Windows x64/D3D12 games with original DLSS-G integration. Choose a 2x–6x ceiling; the game controls the actual Frame Generation request. Native, Feeder, and OptiScaler routes share the same eligibility checks. On the OptiScaler route, games with only an upscaler (DLSS, XeSS, or FSR) can get DLSS-G injected (2x–4x).
 - **Verified External Runtime**: Downloads a pinned SM86 version with SHA-256 verification and upstream notices. Installation checks all four proxy slots and rejects conflicts before changing game files. See [RTX 30 compatibility and setup](#-rtx-30-frame-generation).
 
 <p align="center">
@@ -131,7 +131,7 @@ Scans and organizes your games automatically without manual configuration:
   - Any DirectX 11, DirectX 12, or Vulkan compatible GPU.
   - _For DLSS Super Resolution_: NVIDIA GeForce RTX 20/30/40/50-Series.
   - _For 4x Multi-Frame Generation Unlock_: NVIDIA GeForce RTX 40-Series (Ada Lovelace) GPU.
-  - _For experimental DLSSG SM86 Frame Generation_: NVIDIA GeForce RTX 30-Series (Ampere), a 64-bit D3D12 executable, and the game's original DLSS-G integration. See [RTX 30 setup](docs/RTX30-SM86.md).
+  - _For experimental DLSSG SM86 Frame Generation_: NVIDIA GeForce RTX 30-Series (Ampere), a 64-bit D3D12 executable, and the game's original DLSS-G integration — or, on the OptiScaler route, a DLSS, XeSS, or FSR upscaler for DLSS-G injection. See [RTX 30 setup](docs/RTX30-SM86.md).
 - **Storage**: ~15 MB free space.
   - The optional SM86 proxy set requires about 115 MiB in the component cache and another 115 MiB per installed game, plus the upstream runtime's extracted bundle cache.
   - Reinstalling or switching an SM86 installation temporarily requires space for an additional copy of its managed files for rollback.
@@ -162,7 +162,7 @@ The release links below point to the original upstream project and **do not incl
    - Select your **Rendering backend** (`ReShade` or `OptiScaler DLSS-NR`).
    - If using ReShade, select your **Installation route** (`Native DLSS (RenoDX)` or `DLSS 5 Feeder`).
    - If supported by your hardware and game engine, toggle **`Pre-SR Multipass`** (`1x`, `2x`, or `3x` passes) or **`Frame Generation`**. The FG control identifies the selected backend and explains unsupported configurations.
-   - For RTX 30, opt into **`DLSSG SM86 (experimental, RTX 30)`** and choose a **2x–6x ceiling** (5x/6x require SM86 0.3.5+). The installer downloads and verifies the runtime when selected.
+   - For RTX 30, opt into **`DLSSG SM86 (experimental, RTX 30)`** and choose a **2x–6x ceiling** (5x/6x require SM86 0.3.5+ and the game's own DLSS-G; injection is capped at 4x). The installer downloads and verifies the runtime when selected.
 4. **Click "Install DLSS 5"** (ensuring the game is closed).
 5. **Launch Your Game**: Launch via the "Launch Game" button or your regular launcher. For SM86, enable DLSS Frame Generation in the game's own settings.
 6. **10-Foot Big Picture Mode**:
@@ -190,12 +190,15 @@ This fork implements [dlssg_for_sm86](https://github.com/sdli1995/dlssg_for_sm86
 | GPU and game | Rendering route | Managed Frame Generation backend |
 | :--- | :--- | :--- |
 | RTX 30, x64, D3D12, original native DLSS-G | Native DLSS / RenoDX, Feeder, or OptiScaler | DLSSG SM86, with 2x–6x ceilings |
+| RTX 30, x64, D3D12, own DLSS / XeSS / FSR 2–3.1 upscaler DLL but no DLSS-G (no Streamline of its own) | OptiScaler | DLSSG SM86 via OptiScaler injection, with 2x–4x ceilings (experimental) |
 | RTX 40, supported game | Native DLSS / RenoDX or Feeder | RenoDX Ada MFG |
 | RTX 40, supported game | OptiScaler | Standalone RTXMFG |
-| RTX 30 with DX11, Vulkan, 32-bit, or no native DLSS-G | Any | SM86 unavailable |
+| RTX 30 with DX11, Vulkan, 32-bit, or neither native DLSS-G nor a hookable upscaler | Any | SM86 unavailable |
 | RTX 20, RTX 50, or unknown GPU | Any | Managed FG unlock unavailable |
 
-SM86 requires the game's original `nvngx_dlssg.dll` or `sl.dlss_g.dll`. Super Resolution's `sl.dlss.dll` and files added by Studio do not establish native FG support. Choosing Feeder does not remove this requirement. Unknown or ambiguous GPU/API detection leaves the feature unavailable.
+With Native DLSS / RenoDX or Feeder, SM86 requires the game's original `nvngx_dlssg.dll` or `sl.dlss_g.dll`. Super Resolution's `sl.dlss.dll` and files added by Studio do not establish native FG support. Unknown or ambiguous GPU/API detection leaves the feature unavailable.
+
+**DLSS-G injection (OptiScaler only).** For D3D12 games that ship an upscaler (DLSS, XeSS, FSR 2, or FSR 3.1 / FidelityFX API as a DLL) but no DLSS-G, the OptiScaler route can drive DLSS-G itself: OptiScaler takes the inputs the game gives its upscaler (`FGInput=upscaler`) and requests DLSS-G (`FGOutput=dlssg`) through Studio's own Streamline 2.14.1 stack in `OptiScaler/streamline`, and SM86 executes it on RTX 30. XeSS/FSR-only games also get Studio's `nvngx_dlss.dll` inside `OptiScaler/` so OptiScaler can replace their upscaler with DLSS. Enable the upscaler in the game, keep the game's own frame generation off, and turn Frame Generation on from the OptiScaler overlay (Insert). Statically linked FSR cannot be detected and is refused. The ceiling is conservatively limited to 4x: 5x/6x support of that Streamline plugin is unverified, and upstream SM86 reports that forcing more frames than a plugin supports breaks Frame Generation or crashes. Games that bundle their own Streamline (`sl.interposer.dll`) are refused, since two Streamline instances in one process are untested. Expect possible HUD artifacts and scene-change glitches. This chain has not been validated on real hardware.
 
 The 2x–6x UI ceilings map to `MaxGeneratedFrames=1–5`. Studio configures optimized mode, the automatic compatibility preset, bundled runtime, and ordinary logging while preserving unrelated INI settings. A ceiling does not force the game to request that multiplier.
 

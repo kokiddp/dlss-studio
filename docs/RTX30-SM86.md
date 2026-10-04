@@ -21,6 +21,48 @@ hardware by the implementation author. Existing RTX 40 routes remain available.
 6. Start the game and enable DLSS Frame Generation in its own settings. The
    selected ceiling does not force the game to request that multiplier.
 
+### DLSS-G injection through OptiScaler
+
+Step 3 can be skipped on the OptiScaler route when the game ships its own
+upscaler as a DLL OptiScaler can hook, and no Streamline of its own
+(`sl.interposer.dll`). Accepted upscaler evidence, never counting files Studio
+added or OptiScaler's own copies inside `OptiScaler/`:
+
+| Upscaler | DLL in the deployment, executable, or game directory |
+| --- | --- |
+| DLSS Super Resolution | `nvngx_dlss.dll` |
+| XeSS | `libxess.dll` |
+| FSR 2 | `ffx_fsr2_api_dx12_x64.dll` |
+| FSR 3.1 / FidelityFX API | `amd_fidelityfx_dx12.dll` or `amd_fidelityfx_loader_dx12.dll` |
+
+Statically linked FSR has no DLL to detect and is refused. Studio then:
+
+- writes `FGInput=upscaler`, `FGOutput=dlssg`, `FGNvngxReplacement=None` and
+  `[OptiFG] HUDFix=true` into `OptiScaler.ini`, so OptiScaler requests DLSS-G
+  with the inputs the game passes to its upscaler;
+- for XeSS/FSR-only games, deploys Studio's `nvngx_dlss.dll` into
+  `OptiScaler/` (OptiScaler's default `OptiDllPath`), so OptiScaler can
+  replace the game's upscaler with DLSS; it is removed with that directory;
+- sets `[DLSSG] AdaMfgUnlock=false`, leaving architecture reporting to SM86;
+- deploys the complete Streamline 2.14.1 stack only into
+  `OptiScaler/streamline` (no `nvngx_dlssg.dll` in the game directory, so a
+  later route switch cannot leave it behind);
+- deploys the same verified SM86 proxies and INI as the native path.
+
+The ceiling is conservatively 2x–4x: 5x/6x support of the bundled Streamline
+DLSS-G plugin is unverified, and upstream SM86 documents that forcing more
+frames than a plugin supports breaks Frame Generation or crashes. Enable the
+upscaler (DLSS, XeSS, or FSR) in the game, keep the game's own frame generation
+off, and turn Frame Generation on from the OptiScaler overlay (Insert). The
+deployer re-derives injection from a fresh scan, rejects ceilings above 4x and a
+missing Streamline or DLSS runtime payload before changing files, and a
+reinstall keeps classifying the game as injected because Studio-added DLSS and
+DLSS-G files are never native evidence.
+
+Without game-provided HUD-less color and with camera data reconstructed from
+the upscaler inputs, expect possible HUD artifacts and glitches on scene cuts
+and menus. Native and Feeder routes cannot inject DLSS-G.
+
 | Studio ceiling | SM86 `MaxGeneratedFrames` |
 | --- | --- |
 | 2x | 1 |
@@ -149,8 +191,13 @@ restarts, repeat installation, disabling FG, route changes, restore, and a
 deliberately occupied proxy slot. Compare original-file hashes after restore.
 Also repeat existing RTX 40 workflows to verify behavior has not regressed.
 
+For DLSS-G injection, also test a DLSS SR-only, an XeSS-only, and an FSR
+3.1-only D3D12 title on physical RTX 30 hardware: OptiScaler overlay FG toggling, 2x–4x, HUD and scene cuts,
+`dlssg_sm86/logs/backend_*.jsonl` showing an active route, and restore.
+
 Deferred: RTX 20, DX11, Vulkan, 6x, render-path proxies, title-specific single
-slots, advanced tuning, and translations of the new experimental UI text.
+slots, advanced tuning, translations of the new experimental UI text, and
+injection for statically linked FSR or games bundling their own Streamline.
 
 ## Release readiness
 

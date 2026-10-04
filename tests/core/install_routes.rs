@@ -325,6 +325,40 @@ fn test_optiscaler_dx11_12_with_native_dlss_has_no_advisory() {
 }
 
 #[test]
+fn test_native_upscaler_detected_on_disk_beside_the_game() {
+    // The scanner records only NVIDIA runtimes in `files`; XeSS/FSR must be found on disk.
+    for dll in ["libxess.dll", "ffx_fsr2_api_dx11_x64.dll", "amd_fidelityfx_dx12.dll"] {
+        let temp = TempDir::new("upscaler_on_disk");
+        let mut g = make_test_game("DirectX 11", 64, None);
+        g.dir = temp.path().to_path_buf();
+        g.exe_path = temp.join("game.exe");
+        std::fs::write(temp.join(dll), b"game upscaler").unwrap();
+        assert!(g.has_native_upscaler(), "{dll} must count as a native upscaler");
+        let adv = get_optiscaler_advisory(&g).expect("DX11 OptiScaler keeps its interop notice");
+        assert_eq!(adv.severity, AdvisorySeverity::Info, "{dll}");
+        assert!(!adv.reasons.iter().any(|r| r.contains("Missing Native Upscaler")));
+    }
+}
+
+#[test]
+fn test_native_upscaler_ignores_optiscaler_payload_and_studio_files() {
+    let temp = TempDir::new("upscaler_ownership");
+    let mut g = make_test_game("DirectX 12", 64, None);
+    g.dir = temp.path().to_path_buf();
+    g.exe_path = temp.join("game.exe");
+    // OptiScaler's own XeSS/FFX copies live in OptiScaler/ and are not the game's.
+    std::fs::create_dir_all(temp.join("OptiScaler")).unwrap();
+    std::fs::write(temp.join("OptiScaler").join("libxess.dll"), b"payload").unwrap();
+    assert!(!g.has_native_upscaler());
+    std::fs::write(temp.join("libxess.dll"), b"added by Studio").unwrap();
+    dlss_studio::core::journal::save_manifest(temp.path(), &ActiveManifest {
+        added: vec!["libxess.dll".to_string()],
+        ..Default::default()
+    }).unwrap();
+    assert!(!g.has_native_upscaler(), "Studio-added files are not native evidence");
+}
+
+#[test]
 fn test_optiscaler_advisory_not_suppressed_when_feeder_mod_installed() {
     let temp = TempDir::new("anti_suppression");
     std::fs::create_dir_all(temp.join("_DLSS5_Backup")).unwrap();

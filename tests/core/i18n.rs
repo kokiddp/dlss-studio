@@ -430,6 +430,7 @@ fn test_all_new_dictionary_keys_coverage() {
         "advisory_rec_feeder_generic",
         "advisory_rec_feeder_api",
         "advisory_rec_feeder_sr_dlaa",
+        "feature_mfg_sm86_injected_desc",
     ];
     for k in &test_keys {
         for l in &langs {

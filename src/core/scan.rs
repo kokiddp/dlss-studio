@@ -262,6 +262,8 @@ impl GameEntry {
             return true;
         }
 
+        // The scanner records only NVIDIA runtimes in `files`, so XeSS/FSR/
+        // Streamline are also looked up on disk next to the game.
         self.files.iter().any(|f| {
             let lower = f.rel.to_lowercase();
             lower.ends_with("libxess.dll")
@@ -269,9 +271,63 @@ impl GameEntry {
                 || lower.contains("ffx_fsr3")
                 || lower.contains("amd_fidelityfx")
                 || lower.ends_with("sl.interposer.dll")
+        }) || self.has_game_dll(UPSCALER_DLLS) || self.has_game_dll(&["sl.interposer.dll"])
+    }
+
+    /// Directories the game loads its own DLLs from: deployment root,
+    /// executable directory, and game root. Mod folders such as OptiScaler/
+    /// (which ships its own XeSS/FFX copies) are deliberately not included.
+    pub fn dll_roots(&self) -> [PathBuf; 3] {
+        let mod_root = crate::core::compatibility::deployment_mod_root(&self.dir, &self.exe_path);
+        let exe_dir = self.exe_path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| self.dir.clone());
+        [mod_root, exe_dir, self.dir.clone()]
+    }
+
+    /// True when one of `names` sits in a DLL root and was not added by Studio.
+    pub fn has_game_dll(&self, names: &[&str]) -> bool {
+        let found: Vec<PathBuf> = self.dll_roots().iter()
+            .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
+            .filter(|path| path.is_file())
+            .collect();
+        if found.is_empty() {
+            return false;
+        }
+        let mut added: Vec<String> = crate::core::journal::read_manifest(&self.dir)
+            .map(|m| m.added)
+            .unwrap_or_default();
+        added.extend(crate::core::journal::read_or_backfill_added_history(&self.dir).files);
+        let added: Vec<String> = added.iter().map(|rel| normalize_rel(rel)).collect();
+        found.iter().any(|path| {
+            let rel = path.strip_prefix(&self.dir).unwrap_or(path).to_string_lossy();
+            !added.contains(&normalize_rel(&rel))
         })
     }
 }
+
+fn normalize_rel(rel: &str) -> String {
+    rel.replace('\\', "/").to_ascii_lowercase()
+}
+
+/// Upscaler DLLs OptiScaler can take inputs from on D3D12 (`[Inputs]`).
+/// Statically linked FSR has no DLL and cannot be detected.
+pub const UPSCALER_DLLS_DX12: &[&str] = &[
+    "libxess.dll",
+    "ffx_fsr2_api_dx12_x64.dll",
+    "amd_fidelityfx_dx12.dll",
+    "amd_fidelityfx_loader_dx12.dll",
+];
+
+/// Same entry points for every API, used by route advisories.
+pub const UPSCALER_DLLS: &[&str] = &[
+    "libxess.dll",
+    "libxess_dx11.dll",
+    "ffx_fsr2_api_dx12_x64.dll",
+    "ffx_fsr2_api_dx11_x64.dll",
+    "ffx_fsr2_api_vk_x64.dll",
+    "amd_fidelityfx_dx12.dll",
+    "amd_fidelityfx_loader_dx12.dll",
+    "amd_fidelityfx_vk.dll",
+];
 
 pub const DEFAULT_STORE_ORDER: &[&str] = &[
     "Steam",

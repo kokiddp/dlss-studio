@@ -182,6 +182,18 @@ pub fn generate_optiscaler_ini(
     text
 }
 
+/// Experimental RTX 30 injection: OptiScaler drives DLSS-G from the game's DLSS
+/// SR inputs and SM86 services it. SM86 already reports a Blackwell
+/// architecture, so OptiScaler's Ada spoof must not compete with it.
+pub fn configure_injected_dlssg_ini(base_text: &str) -> String {
+    let mut text = base_text.to_string();
+    text = set_ini(&text, "FrameGen", "FGInput", "upscaler");
+    text = set_ini(&text, "FrameGen", "FGOutput", "dlssg");
+    text = set_ini(&text, "FrameGen", "FGNvngxReplacement", "None");
+    text = set_ini(&text, "OptiFG", "HUDFix", "true");
+    set_ini(&text, "DLSSG", "AdaMfgUnlock", "false")
+}
+
 pub fn configure_optiscaler_ini(base_text: &str, opts: &OptiScalerOptions) -> String {
     generate_optiscaler_ini(
         base_text,
@@ -1331,6 +1343,13 @@ fn deploy_with_framegen(
         if capability.backend != backend {
             return Err(capability.reason.unwrap_or("Requested Frame Generation backend does not match the GPU/game capability").into());
         }
+        let ceiling = crate::core::framegen::max_multiplier(&capability);
+        if sm86 && opts.mfg_multiplier > ceiling {
+            return Err(format!("This SM86 installation supports at most a {ceiling}x ceiling"));
+        }
+        if let Some(injection) = capability.injected.then(|| crate::core::framegen::sm86_injection_for(&game)).flatten() {
+            check_injection_payloads(payloads, injection)?;
+        }
     }
     if sm86 {
         let game_root = fs::canonicalize(&opts.game_dir).map_err(|e| e.to_string())?;
@@ -1407,6 +1426,31 @@ fn deploy_with_framegen(
         Ok(result)
     })();
     outcome.map_err(|error| if transactional { rollback_sm86(&opts.game_dir, error) } else { error })
+}
+
+const OPTISCALER_STREAMLINE_FILES: [&str; 6] = [
+    "sl.interposer.dll",
+    "sl.common.dll",
+    "sl.dlss_g.dll",
+    "sl.reflex.dll",
+    "sl.pcl.dll",
+    "nvngx_dlssg.dll",
+];
+
+/// Injected DLSS-G has no game-side Streamline to fall back on: without the
+/// complete stack OptiScaler would silently run without Frame Generation.
+/// XeSS/FSR-only games also need Studio's DLSS runtime for OptiScaler to use.
+fn check_injection_payloads(payloads: &PayloadBundle, injection: crate::core::framegen::Sm86Injection) -> Result<(), String> {
+    let ready = payloads.streamline_dir.as_ref()
+        .map(|dir| OPTISCALER_STREAMLINE_FILES.iter().all(|f| dir.join(f).is_file()))
+        .unwrap_or(false);
+    if !ready {
+        return Err("DLSS-G injection requires the complete Streamline 2.14.1 runtime (including sl.dlss_g.dll and nvngx_dlssg.dll); download components first".into());
+    }
+    if injection.needs_dlss_runtime && !payloads.nvngx_dlss_dll.as_ref().map(|p| p.is_file()).unwrap_or(false) {
+        return Err("DLSS-G injection in a game without DLSS requires Studio's nvngx_dlss.dll runtime; download components first".into());
+    }
+    Ok(())
 }
 
 fn rollback_sm86(game_dir: &Path, error: String) -> String {
@@ -1540,6 +1584,15 @@ fn deploy_optiscaler_inner(opts: &DeployOptions, payloads: &PayloadBundle) -> Re
     crate::core::install_guards::assert_game_closed(&opts.game_dir, Some(&opts.exe_path))
         .map_err(|e| format!("Cannot deploy while game is running: {}", e))?;
 
+    // Decided before cleanup can touch any file the scan relies on.
+    let sm86_injection = if opts.frame_gen_backend == Some(crate::core::framegen::FrameGenBackend::DlssgSm86) {
+        crate::core::framegen::sm86_injection(&opts.game_dir)?
+    } else { None };
+    if let Some(injection) = sm86_injection {
+        check_injection_payloads(payloads, injection)?;
+    }
+    let sm86_injected = sm86_injection.is_some();
+
     clean_conflicting_route_artifacts("optiscaler", &opts.game_dir, &mod_root, opts.mfg_unlock, &opts.api, &mut log)
         .map_err(|e| format!("Failed to clean conflicting route artifacts: {}", e))?;
 
@@ -1625,6 +1678,15 @@ fn deploy_optiscaler_inner(opts: &DeployOptions, payloads: &PayloadBundle) -> Re
         }
     }
 
+    // XeSS/FSR-only game: OptiScaler resolves nvngx_dlss.dll from its own
+    // folder (OptiDllPath defaults to .\OptiScaler), which route switches remove.
+    if sm86_injection.map(|i| i.needs_dlss_runtime).unwrap_or(false) {
+        let dlss_src = payloads.nvngx_dlss_dll.as_ref().ok_or("Studio's nvngx_dlss.dll runtime is missing")?;
+        track_and_copy(&mut manifest, &opts.game_dir, &backup_dir, dlss_src, &mod_root.join("OptiScaler").join("nvngx_dlss.dll"), "runtime", &mut log)
+            .map_err(|e| format!("Failed to deploy OptiScaler DLSS runtime: {}", e))?;
+        log.push("[SM86] Game has no DLSS - OptiScaler will replace its XeSS/FSR with Studio's DLSS runtime".to_string());
+    }
+
     // 4. Configure and write OptiScaler.ini (pure OptiScaler Pre-SR, zero ReShade)
     let base_ini_text = fs::read_to_string(&payloads.optiscaler_ini).unwrap_or_default();
     let configured_ini = configure_optiscaler_ini(&base_ini_text, &OptiScalerOptions {
@@ -1636,6 +1698,10 @@ fn deploy_optiscaler_inner(opts: &DeployOptions, payloads: &PayloadBundle) -> Re
         api: opts.api.clone(),
         mfg_multiplier: opts.mfg_multiplier,
     });
+    let configured_ini = if sm86_injected {
+        log.push("[SM86] Game has no DLSS-G of its own - OptiScaler will feed DLSS-G from the game's upscaler inputs (experimental)".to_string());
+        configure_injected_dlssg_ini(&configured_ini)
+    } else { configured_ini };
     track_and_write(&mut manifest, &opts.game_dir, &backup_dir, &mod_root.join("OptiScaler.ini"), &configured_ini, "config", &mut log)
         .map_err(|e| format!("Failed to write OptiScaler.ini: {}", e))?;
 
@@ -1709,21 +1775,13 @@ fn deploy_optiscaler_inner(opts: &DeployOptions, payloads: &PayloadBundle) -> Re
                 log.push("[STREAMLINE] Deployed verified Streamline 2.14.1 stack to eliminate OTA ABI version conflicts".to_string());
             }
         }
-    } else if opts.mfg_unlock {
+    } else if opts.mfg_unlock || sm86_injected {
         // Game has no native Streamline (e.g. DX11 or Vulkan title).
         // OptiScaler specifically requires Streamline DLLs inside OptiScaler/streamline for DLSS-G output:
         if let Some(streamline_src) = &payloads.streamline_dir {
             if streamline_src.is_dir() {
-                let sl_files = [
-                    "sl.interposer.dll",
-                    "sl.common.dll",
-                    "sl.dlss_g.dll",
-                    "sl.reflex.dll",
-                    "sl.pcl.dll",
-                    "nvngx_dlssg.dll",
-                ];
                 let opti_sl_dir = mod_root.join("OptiScaler").join("streamline");
-                for f in &sl_files {
+                for f in &OPTISCALER_STREAMLINE_FILES {
                     let src_file = streamline_src.join(f);
                     if src_file.is_file() {
                         let dest_file = opti_sl_dir.join(f);
@@ -1731,9 +1789,11 @@ fn deploy_optiscaler_inner(opts: &DeployOptions, payloads: &PayloadBundle) -> Re
                             .map_err(|e| format!("Failed to deploy OptiScaler streamline runtime {}: {}", f, e))?;
                     }
                 }
-                // Also copy nvngx_dlssg.dll to mod root so game DLSS loader detects Frame Generation capability
+                // Also copy nvngx_dlssg.dll to mod root so game DLSS loader detects Frame Generation capability.
+                // SM86 injection skips this: only OptiScaler's Streamline requests DLSS-G, and a
+                // root copy would outlive route switches, which remove only the OptiScaler directory.
                 let dlssg_src = streamline_src.join("nvngx_dlssg.dll");
-                if dlssg_src.is_file() {
+                if dlssg_src.is_file() && !sm86_injected {
                     let dest_file = mod_root.join("nvngx_dlssg.dll");
                     track_and_copy(&mut manifest, &opts.game_dir, &backup_dir, &dlssg_src, &dest_file, "streamline", &mut log)
                         .map_err(|e| format!("Failed to deploy nvngx_dlssg.dll to mod root: {}", e))?;
@@ -3071,6 +3131,103 @@ mod tests {
         fs::remove_dir_all(game).unwrap();
     }
 
+    fn sm86_injection_game(name: &str) -> (PathBuf, PathBuf) {
+        let root = sm86_test_dir(name);
+        let game = root.join("game");
+        fs::create_dir_all(&game).unwrap();
+        let mut executable = create_mock_pe64();
+        executable.resize(10000, 0);
+        executable[1000..1017].copy_from_slice(b"D3D12CreateDevice");
+        fs::write(game.join("SrOnlyGame.exe"), executable).unwrap();
+        fs::write(game.join("nvngx_dlss.dll"), b"original SR runtime").unwrap();
+        (root, game)
+    }
+
+    fn sm86_injection_opts(game: &Path) -> DeployOptions {
+        DeployOptions {
+            game_dir: game.to_path_buf(), exe_path: game.join("SrOnlyGame.exe"), api: "DirectX 12".into(),
+            mfg_multiplier: 4, frame_gen_backend: Some(crate::core::framegen::FrameGenBackend::DlssgSm86),
+            frame_gen_gpu: Some(crate::core::gpu::GpuInfo { name: "NVIDIA GeForce RTX 3080".into(), vendor_id: 0x10de, device_id: 0, dedicated_video_memory: 0, is_rtx_40: false }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn sm86_injection_feeds_dlssg_from_an_isolated_streamline_stack() {
+        let (root, game) = sm86_injection_game("inject-render");
+        let payloads = PayloadBundle::create_mock(&root.join("payloads"));
+        deploy_optiscaler_inner(&sm86_injection_opts(&game), &payloads).unwrap();
+        let ini = fs::read_to_string(game.join("OptiScaler.ini")).unwrap();
+        assert_eq!(get_ini(&ini, "FrameGen", "FGInput"), Some("upscaler".into()));
+        assert_eq!(get_ini(&ini, "FrameGen", "FGOutput"), Some("dlssg".into()));
+        assert_eq!(get_ini(&ini, "FrameGen", "External"), Some("true".into()));
+        assert_eq!(get_ini(&ini, "DLSSG", "AdaMfgUnlock"), Some("false".into()));
+        for name in OPTISCALER_STREAMLINE_FILES {
+            assert!(game.join("OptiScaler").join("streamline").join(name).is_file(), "{name}");
+        }
+        // No root DLSS-G: route switches remove only the OptiScaler directory.
+        assert!(!game.join("nvngx_dlssg.dll").exists());
+        assert!(!game.join("sl.interposer.dll").exists());
+        // Reinstalls must keep classifying the game as injected.
+        assert_eq!(crate::core::framegen::sm86_injection(&game).unwrap(), Some(crate::core::framegen::Sm86Injection { needs_dlss_runtime: false }));
+        crate::core::journal::restore_game(&game).unwrap();
+        assert!(!game.join("OptiScaler").join("streamline").join("sl.dlss_g.dll").exists());
+        assert_eq!(fs::read(game.join("nvngx_dlss.dll")).unwrap(), b"original SR runtime");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn sm86_injection_replaces_xess_with_studio_dlss_inside_optiscaler() {
+        let (root, game) = sm86_injection_game("inject-xess");
+        fs::remove_file(game.join("nvngx_dlss.dll")).unwrap();
+        fs::write(game.join("libxess.dll"), b"original XeSS runtime").unwrap();
+        let payloads = PayloadBundle::create_mock(&root.join("payloads"));
+        deploy_optiscaler_inner(&sm86_injection_opts(&game), &payloads).unwrap();
+        assert_eq!(fs::read(game.join("OptiScaler").join("nvngx_dlss.dll")).unwrap(), b"MOCK_DLSS_PE_BYTES");
+        assert!(!game.join("nvngx_dlss.dll").exists());
+        assert_eq!(get_ini(&fs::read_to_string(game.join("OptiScaler.ini")).unwrap(), "FrameGen", "FGInput"), Some("upscaler".into()));
+        // The managed DLSS copy must never turn the game into a DLSS title.
+        assert_eq!(crate::core::framegen::sm86_injection(&game).unwrap(), Some(crate::core::framegen::Sm86Injection { needs_dlss_runtime: true }));
+        crate::core::journal::restore_game(&game).unwrap();
+        assert!(!game.join("OptiScaler").join("nvngx_dlss.dll").exists());
+        assert_eq!(fs::read(game.join("libxess.dll")).unwrap(), b"original XeSS runtime");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn sm86_injection_without_dlss_requires_the_dlss_runtime_payload() {
+        let _state_lock = STATE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let (root, game) = sm86_injection_game("inject-xess-preflight");
+        fs::remove_file(game.join("nvngx_dlss.dll")).unwrap();
+        fs::write(game.join("libxess.dll"), b"original XeSS runtime").unwrap();
+        let mut payloads = PayloadBundle::create_mock(&root.join("payloads"));
+        payloads.nvngx_dlss_dll = None;
+        let error = deploy_optiscaler_with_bundle(&sm86_injection_opts(&game), &payloads).unwrap_err();
+        assert!(error.contains("nvngx_dlss.dll"), "{error}");
+        assert!(crate::core::journal::read_manifest(&game).is_none());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn sm86_injection_preflight_rejects_before_changing_files() {
+        let _state_lock = STATE_TEST_MUTEX.lock().unwrap_or_else(|e| e.into_inner());
+        let (root, game) = sm86_injection_game("inject-preflight");
+        let mut payloads = PayloadBundle::create_mock(&root.join("payloads"));
+        let mut opts = sm86_injection_opts(&game);
+        opts.mfg_multiplier = 6;
+        let error = deploy_optiscaler_with_bundle(&opts, &payloads).unwrap_err();
+        assert!(error.contains("4x"), "{error}");
+        opts.mfg_multiplier = 4;
+        payloads.streamline_dir = None;
+        let error = deploy_optiscaler_with_bundle(&opts, &payloads).unwrap_err();
+        assert!(error.contains("Streamline"), "{error}");
+        // Native and Feeder routes cannot inject DLSS-G.
+        assert!(deploy_native_dlss5_with_bundle(&opts, &payloads).is_err());
+        assert!(crate::core::journal::read_manifest(&game).is_none());
+        assert!(!game.join("OptiScaler.ini").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     #[ignore = "Downloads about 120 MB of pinned DLLs; copies them as data without loading them"]
     fn sm86_verified_payload_lifecycle() {
@@ -3235,6 +3392,26 @@ mod tests {
         for (name, _, _) in sm86_fg::PROXIES { assert!(!bin.join(name).exists()); }
         assert!(!bin.join(sm86_fg::NOTICE_NAME).exists());
         assert!(!crate::core::journal::has_backup_available(&game));
+
+        // Injection on an SR-only game: real proxies next to OptiScaler's own
+        // Streamline stack, reinstallable and fully restorable.
+        let (inject_root, inject_game) = sm86_injection_game("verified-injection");
+        let inject_opts = sm86_injection_opts(&inject_game);
+        for _ in 0..2 {
+            deploy_optiscaler_with_bundle(&inject_opts, &payloads).unwrap();
+            for (name, _, hash) in sm86_fg::PROXIES {
+                assert_eq!(crate::core::downloader::compute_sha256(&inject_game.join(name)).unwrap(), hash);
+            }
+            let ini = fs::read_to_string(inject_game.join("OptiScaler.ini")).unwrap();
+            assert_eq!(get_ini(&ini, "FrameGen", "FGOutput"), Some("dlssg".into()));
+            assert_eq!(crate::core::journal::read_manifest(&inject_game).unwrap().frame_gen_backend, Some(FrameGenBackend::DlssgSm86));
+        }
+        crate::core::journal::restore_game(&inject_game).unwrap();
+        for (name, _, _) in sm86_fg::PROXIES { assert!(!inject_game.join(name).exists()); }
+        assert!(!inject_game.join("OptiScaler.ini").exists());
+        assert!(!inject_game.join("OptiScaler").join("streamline").join("sl.dlss_g.dll").exists());
+        assert_eq!(fs::read(inject_game.join("nvngx_dlss.dll")).unwrap(), b"original SR runtime");
+        fs::remove_dir_all(inject_root).unwrap();
         fs::remove_dir_all(root).unwrap();
     }
 }
