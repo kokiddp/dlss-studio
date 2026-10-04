@@ -188,72 +188,38 @@ impl GameEntry {
     }
 
     /// Detects if the game natively ships with an unmodded DLSS pipeline.
-    /// Strictly detects nvngx_dlss.dll files deployed by DLSS Studio mods (Feeder or OptiScaler).
+    /// A Super Resolution runtime is native unless Studio added that exact path
+    /// (active manifest or cumulative history) without ever replacing it. Matching
+    /// by path, not name, keeps a game's own plugin copy (e.g. Manor Lords'
+    /// ManorLords/Plugins/DLSS/...) native after a route once added a copy elsewhere.
     pub fn has_native_dlss(&self) -> bool {
-        if self.dlss_version.is_none() && !self.files.iter().any(|f| {
-            let lower = f.rel.to_lowercase();
+        let is_sr = |rel: &str| {
+            let lower = rel.to_lowercase();
             lower.ends_with("nvngx_dlss.dll") || lower.ends_with("_nvngx.dll") || lower.ends_with("nvngx.dll")
-        }) {
+        };
+        let sr_files: Vec<String> = self.files.iter()
+            .filter(|f| is_sr(&f.rel))
+            .map(|f| normalize_rel(&f.rel))
+            .collect();
+        if sr_files.is_empty() && self.dlss_version.is_none() {
             return false;
         }
 
-        // 1. Check active manifest in _DLSS5_Backup/manifest.json
-        if let Some(manifest) = crate::core::journal::read_manifest(&self.dir) {
-            let was_added = manifest.added.iter().any(|a| {
-                let lower = a.to_lowercase();
-                lower.ends_with("nvngx_dlss.dll") || lower.ends_with("_nvngx.dll") || lower.ends_with("nvngx.dll")
-            });
-            let was_replaced = manifest.replaced.iter().any(|r| {
-                let lower = r.rel.to_lowercase();
-                lower.ends_with("nvngx_dlss.dll") || lower.ends_with("_nvngx.dll") || lower.ends_with("nvngx.dll")
-            });
-            if was_added && !was_replaced {
-                return false;
-            }
+        let active = crate::core::journal::read_manifest(&self.dir);
+        let done = crate::core::journal::read_latest_done_manifest(&self.dir);
+        let mut added: Vec<String> = active.as_ref().map(|m| m.added.clone()).unwrap_or_default();
+        added.extend(done.as_ref().map(|m| m.added.clone()).unwrap_or_default());
+        added.extend(crate::core::journal::read_or_backfill_added_history(&self.dir).files);
+        let added: Vec<String> = added.iter().map(|rel| normalize_rel(rel)).collect();
+        let replaced: Vec<String> = active.iter().chain(done.iter())
+            .flat_map(|m| m.replaced.iter().map(|item| normalize_rel(&item.rel)))
+            .collect();
+
+        if sr_files.is_empty() {
+            // Only a version is known (no path): fall back to matching by name.
+            return !added.iter().any(|rel| is_sr(rel)) || replaced.iter().any(|rel| is_sr(rel));
         }
-
-        // 2. Check cumulative added history
-        let history = crate::core::journal::read_or_backfill_added_history(&self.dir);
-        let was_historically_added = history.files.iter().any(|a| {
-            let lower = a.to_lowercase();
-            lower.ends_with("nvngx_dlss.dll") || lower.ends_with("_nvngx.dll") || lower.ends_with("nvngx.dll")
-        });
-
-        if was_historically_added {
-            let was_replaced = crate::core::journal::read_manifest(&self.dir)
-                .map(|m| m.replaced.iter().any(|r| {
-                    let lower = r.rel.to_lowercase();
-                    lower.ends_with("nvngx_dlss.dll") || lower.ends_with("_nvngx.dll") || lower.ends_with("nvngx.dll")
-                }))
-                .unwrap_or(false)
-                || crate::core::journal::read_latest_done_manifest(&self.dir)
-                .map(|m| m.replaced.iter().any(|r| {
-                    let lower = r.rel.to_lowercase();
-                    lower.ends_with("nvngx_dlss.dll") || lower.ends_with("_nvngx.dll") || lower.ends_with("nvngx.dll")
-                }))
-                .unwrap_or(false);
-
-            if !was_replaced {
-                return false;
-            }
-        }
-
-        // 3. Check latest done/reverted manifest in _DLSS5_Backup/manifest.json.done-*
-        if let Some(done_manifest) = crate::core::journal::read_latest_done_manifest(&self.dir) {
-            let was_added = done_manifest.added.iter().any(|a| {
-                let lower = a.to_lowercase();
-                lower.ends_with("nvngx_dlss.dll") || lower.ends_with("_nvngx.dll") || lower.ends_with("nvngx.dll")
-            });
-            let was_replaced = done_manifest.replaced.iter().any(|r| {
-                let lower = r.rel.to_lowercase();
-                lower.ends_with("nvngx_dlss.dll") || lower.ends_with("_nvngx.dll") || lower.ends_with("nvngx.dll")
-            });
-            if was_added && !was_replaced {
-                return false;
-            }
-        }
-
-        true
+        sr_files.iter().any(|rel| !added.contains(rel) || replaced.contains(rel))
     }
 
     /// Detects if the game contains any native upscaler pipeline (DLSS, FSR 2/3, XeSS, or Streamline).
@@ -283,12 +249,15 @@ impl GameEntry {
         [mod_root, exe_dir, self.dir.clone()]
     }
 
-    /// True when one of `names` sits in a DLL root and was not added by Studio.
+    /// True when one of `names` sits in a DLL root or an Unreal plugin folder
+    /// and was not added by Studio.
     pub fn has_game_dll(&self, names: &[&str]) -> bool {
-        let found: Vec<PathBuf> = self.dll_roots().iter()
+        let mut found: Vec<PathBuf> = self.dll_roots().iter()
             .flat_map(|dir| names.iter().map(move |name| dir.join(name)))
             .filter(|path| path.is_file())
             .collect();
+        // Unreal games keep XeSS/FSR/Streamline inside plugin folders.
+        found.extend(ue_plugin_files(&self.dir, |file| names.iter().any(|name| name.eq_ignore_ascii_case(file))));
         if found.is_empty() {
             return false;
         }
@@ -1294,48 +1263,62 @@ pub fn infer_game_name(dir: &Path, exe_path: &Path, xbox_name: Option<String>) -
     }
 }
 
-/// UE4/5 titles ship the Nvidia Streamline plugin's Frame Generation DLLs
-/// (nvngx_dlssg.dll / sl.dlss_g.dll) under Engine/Plugins/Runtime/<Vendor>/.../Win64,
-/// which sits well beyond the main walk's max_depth(5). Probe that known plugin
-/// root separately so games with no copy next to the main exe (e.g. Hogwarts
-/// Legacy) still get recognized as Frame Generation-capable.
 /// UE4/5 titles ship Nvidia Super Resolution and Frame Generation DLLs deep
-/// under Engine/Plugins/Runtime/Nvidia/**, well beyond the main walk's
-/// max_depth(5). Probe that known plugin root separately so games with no
-/// shallow copy next to the main exe are still recognized as DLSS/Frame
-/// Generation-capable (e.g. Hogwarts Legacy: a patch removed its
-/// Phoenix/Binaries/Win64 copies, leaving nvngx_dlss.dll only under
-/// Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64).
+/// inside plugin folders, well beyond the main walk's max_depth(5): the
+/// engine's (Engine/Plugins/Runtime/Nvidia/**, Engine/Plugins/Marketplace/**;
+/// e.g. Hogwarts Legacy, whose patch left nvngx_dlss.dll only under
+/// Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64) or the
+/// project's own (e.g. Manor Lords: ManorLords/Plugins/DLSS/... and
+/// ManorLords/Plugins/StreamlineCore/...).
 /// Returns the discovered files plus whether any of them is Frame Generation.
 fn scan_deep_vendor_dlss(dir: &Path) -> (Vec<(PathBuf, Option<String>)>, bool) {
     let mut found = Vec::new();
     let mut has_fg = false;
-    let runtime = dir.join("Engine").join("Plugins").join("Runtime");
-    if !runtime.is_dir() {
-        return (found, has_fg);
-    }
-    for entry in WalkDir::new(&runtime)
-        .max_depth(6)
-        .into_iter()
-        .filter_map(|e| e.ok())
-    {
-        if !entry.file_type().is_file() {
-            continue;
+    for path in ue_plugin_files(dir, |name| is_fg_name(name) || is_sr_name(name)) {
+        let file_name = path.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+        if is_fg_name(&file_name) {
+            has_fg = true;
         }
-        let file_name = entry.file_name().to_string_lossy().to_lowercase();
-        let is_fg = file_name == "nvngx_dlssg.dll" || file_name == "sl.dlss_g.dll"
-            || file_name.contains("framegeneration_dx12");
-        let is_sr = file_name == "nvngx_dlss.dll" || file_name == "_nvngx.dll"
-            || file_name == "nvngx.dll" || file_name == "nvngx_dlssnr.dll";
-        if is_fg || is_sr {
-            if is_fg {
-                has_fg = true;
-            }
-            let pe_opt = inspect_pe(entry.path());
-            found.push((entry.path().to_path_buf(), pe_opt.and_then(|p| p.version)));
-        }
+        let pe_opt = inspect_pe(&path);
+        found.push((path, pe_opt.and_then(|p| p.version)));
     }
     (found, has_fg)
+}
+
+fn is_fg_name(name: &str) -> bool {
+    name == "nvngx_dlssg.dll" || name == "sl.dlss_g.dll" || name.contains("framegeneration_dx12")
+}
+
+fn is_sr_name(name: &str) -> bool {
+    name == "nvngx_dlss.dll" || name == "_nvngx.dll" || name == "nvngx.dll" || name == "nvngx_dlssnr.dll"
+}
+
+/// Unreal plugin roots: Engine/Plugins and every <Project>/Plugins.
+fn ue_plugin_roots(dir: &Path) -> Vec<PathBuf> {
+    let mut roots = vec![dir.join("Engine").join("Plugins")];
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            if !entry.file_name().eq_ignore_ascii_case("Engine") {
+                roots.push(entry.path().join("Plugins"));
+            }
+        }
+    }
+    roots.retain(|root| root.is_dir());
+    roots
+}
+
+/// Files below the Unreal plugin roots whose lowercase name matches. Depth 7
+/// reaches Engine/Plugins/Runtime/Nvidia/DLSS/Binaries/ThirdParty/Win64/<dll>.
+pub fn ue_plugin_files(dir: &Path, matches: impl Fn(&str) -> bool) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for root in ue_plugin_roots(dir) {
+        for entry in WalkDir::new(&root).max_depth(7).into_iter().filter_map(|e| e.ok()) {
+            if entry.file_type().is_file() && matches(&entry.file_name().to_string_lossy().to_lowercase()) {
+                found.push(entry.path().to_path_buf());
+            }
+        }
+    }
+    found
 }
 
 pub fn scan_game_directory<P: AsRef<Path>>(dir: P) -> Option<GameEntry> {
@@ -1491,7 +1474,9 @@ pub fn scan_game_directory<P: AsRef<Path>>(dir: P) -> Option<GameEntry> {
         }
     }
 
-    let (deep_dlss, deep_has_fg) = scan_deep_vendor_dlss(dir);
+    let (mut deep_dlss, deep_has_fg) = scan_deep_vendor_dlss(dir);
+    // A shallow plugin copy may already have been visited by the main walk.
+    deep_dlss.retain(|(path, _)| !dlss_files.iter().any(|(seen, _)| seen == path));
     if !deep_dlss.is_empty() {
         has_fg = has_fg || deep_has_fg;
         // Native FG evidence below is derived from fg_files, so deep plugin copies count too.
@@ -2472,6 +2457,89 @@ mod tests {
         );
 
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn deep_vendor_scan_finds_project_and_marketplace_plugins() {
+        // Manor Lords keeps DLSS and Streamline in the project's own plugins
+        // (ManorLords/Plugins/<Plugin>/Binaries/ThirdParty/Win64), not under Engine/.
+        let dir = std::env::temp_dir().join(format!("test_project_plugins_{}", std::process::id()));
+        let bin = dir.join("ManorLords").join("Binaries").join("Win64");
+        let plugin = |name: &str| dir.join("ManorLords").join("Plugins").join(name).join("Binaries").join("ThirdParty").join("Win64");
+        for d in [bin.clone(), plugin("DLSS"), plugin("StreamlineCore"), plugin("XeSS")] {
+            fs::create_dir_all(d).unwrap();
+        }
+        fs::write(bin.join("ManorLords-Win64-Shipping.exe"), graphics_pe_fixture(b"D3D12CreateDevice\0")).unwrap();
+        fs::write(plugin("DLSS").join("nvngx_dlss.dll"), b"fake dlss sr dll").unwrap();
+        fs::write(plugin("StreamlineCore").join("nvngx_dlssg.dll"), b"fake dlssg fg dll").unwrap();
+        fs::write(plugin("StreamlineCore").join("sl.interposer.dll"), b"fake interposer").unwrap();
+        fs::write(plugin("XeSS").join("libxess.dll"), b"fake xess").unwrap();
+
+        let g = scan_game_directory(&dir).expect("must scan");
+        assert!(g.has_frame_generation);
+        assert!(crate::core::framegen::has_native_dlssg(&g), "Project-plugin DLSS-G must count as native");
+        assert!(g.files.iter().any(|f| f.rel.replace('\\', "/").ends_with("Plugins/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll")));
+        assert!(g.has_game_dll(&["sl.interposer.dll"]), "Plugin Streamline must be visible to injection guards");
+        assert!(g.has_game_dll(UPSCALER_DLLS_DX12), "Plugin XeSS must count as upscaler input");
+        fs::remove_dir_all(&dir).unwrap();
+
+        let dir = std::env::temp_dir().join(format!("test_marketplace_plugins_{}", std::process::id()));
+        let market = dir.join("Engine").join("Plugins").join("Marketplace").join("DLSS").join("Binaries").join("ThirdParty").join("Win64");
+        let bin = dir.join("Game").join("Binaries").join("Win64");
+        fs::create_dir_all(&market).unwrap();
+        fs::create_dir_all(&bin).unwrap();
+        fs::write(bin.join("Game-Win64-Shipping.exe"), graphics_pe_fixture(b"D3D12CreateDevice\0")).unwrap();
+        fs::write(market.join("nvngx_dlss.dll"), b"fake dlss sr dll").unwrap();
+        let g = scan_game_directory(&dir).expect("must scan");
+        assert!(g.files.iter().any(|f| f.rel.replace('\\', "/").ends_with("Marketplace/DLSS/Binaries/ThirdParty/Win64/nvngx_dlss.dll")));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn studio_history_of_another_dlss_copy_keeps_the_plugin_dlss_native() {
+        // Manor Lords: before project plugins were scanned, the Feeder route added
+        // ManorLords/Binaries/Win64/nvngx_dlss.dll. That history entry must not
+        // disqualify the game's own plugin copy once the added one is gone.
+        let dir = std::env::temp_dir().join(format!("test_dlss_history_path_{}", std::process::id()));
+        let bin = dir.join("ManorLords").join("Binaries").join("Win64");
+        let plugin = dir.join("ManorLords").join("Plugins").join("DLSS").join("Binaries").join("ThirdParty").join("Win64");
+        fs::create_dir_all(&bin).unwrap();
+        fs::create_dir_all(&plugin).unwrap();
+        fs::write(bin.join("ManorLords-Win64-Shipping.exe"), graphics_pe_fixture(b"D3D12CreateDevice\0")).unwrap();
+        fs::write(plugin.join("nvngx_dlss.dll"), b"fake dlss sr dll").unwrap();
+        crate::core::journal::save_manifest(&dir, &crate::core::journal::ActiveManifest {
+            route: "feeder".into(),
+            added: vec!["ManorLords\\Binaries\\Win64\\nvngx_dlss.dll".into()],
+            ..Default::default()
+        }).unwrap();
+        let g = scan_game_directory(&dir).expect("must scan");
+        assert!(g.has_native_dlss(), "Only the exact added path is Studio's");
+
+        // The added copy itself is still never native evidence.
+        let mut only_added = g.clone();
+        only_added.files = vec![GameFileItem { rel: "ManorLords\\Binaries\\Win64\\nvngx_dlss.dll".into(), version: None }];
+        assert!(!only_added.has_native_dlss());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn test_manor_lords_project_plugins_real() {
+        let Ok(game_dir_str) = std::env::var("DLSS_STUDIO_TEST_MANOR_LORDS_DIR") else { return; };
+        let game_dir = PathBuf::from(game_dir_str);
+        if !game_dir.is_dir() {
+            return;
+        }
+        let game = scan_game_directory(&game_dir).expect("Manor Lords must scan");
+        assert_eq!(game.api, "DirectX 12");
+        assert!(game.dlss_version.is_some(), "nvngx_dlss.dll lives in ManorLords/Plugins/DLSS/Binaries/ThirdParty/Win64");
+        assert!(game.has_native_dlss());
+        assert!(crate::core::framegen::has_native_dlssg(&game), "DLSS-G lives in ManorLords/Plugins/StreamlineCore");
+        let rtx30 = crate::core::gpu::GpuInfo { name: "NVIDIA GeForce RTX 3080".into(), vendor_id: 0x10de, device_id: 0, dedicated_video_memory: 0, is_rtx_40: false };
+        for route in [crate::core::install_routes::InstallRoute::Native, crate::core::install_routes::InstallRoute::Feeder, crate::core::install_routes::InstallRoute::OptiScaler] {
+            let capability = crate::core::framegen::framegen_capability(&game, &rtx30, route);
+            assert_eq!(capability.backend, crate::core::framegen::FrameGenBackend::DlssgSm86, "{:?}", capability.reason);
+            assert!(!capability.injected, "Manor Lords ships its own DLSS-G");
+        }
     }
 
     // The following two tests verify real-world detection against an actual local install,
