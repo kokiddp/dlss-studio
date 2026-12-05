@@ -30,7 +30,10 @@ Built with [Dioxus](https://dioxuslabs.com/) and direct Win32 APIs, it eliminate
 - **Native DLSS-G Interception**: Leverages RenoDX hook add-ons (`renodx-mfgunlock.addon64`) to intercept Streamline Frame Generation contracts on games with native Frame Generation code (`sl.dlss_g.dll`, `nvngx_dlssg.dll`).
 - **Honest Hardware & API Gating**: Automatically detects whether a game's engine has native Frame Generation or only DLSS Super Resolution (e.g. _Baldur's Gate 3_), and strictly gates MFG availability on DirectX 11 executables (`bg3_dx11.exe`) where Streamline Frame Generation is unsupported.
 - **Experimental RTX 30 Backend**: Opt-in DLSSG SM86 on Windows x64/D3D12 games with original DLSS-G integration. Choose a 2x–6x ceiling; the game controls the actual Frame Generation request. Native, Feeder, and OptiScaler routes share the same eligibility checks. On the OptiScaler route, games with only an upscaler (DLSS, XeSS, or FSR) can get DLSS-G injected (2x–4x).
-- **Verified External Runtime**: Downloads a pinned SM86 version with SHA-256 verification and upstream notices. Installation checks all four proxy slots and rejects conflicts before changing game files. See [RTX 30 compatibility and setup](#-rtx-30-frame-generation).
+- **Verified External Runtime**: Downloads a pinned SM86 version (0.4.3) with SHA-256 verification and upstream notices. Installation checks all four proxy slots and rejects conflicts before changing game files. See [RTX 30 compatibility and setup](#-rtx-30-frame-generation).
+- **SM86 Options per Game**: FG preset (A / B / C), FG quality (Precise / Fast / Performance), DLSS **Super Resolution** and **Ray Reconstruction** acceleration (Off / Performance / Precision, one-time pack download), in-game timing HUD and verbose log. Values are written to `dlssg_sm86.ini` on deploy and read back when the game sheet opens.
+- **Automatic Neural Rendering Runtime**: Every route needs `nvngx_dlssnr.dll`. Deploying from the desktop app, Big Picture or the CLI downloads the Streamline + DLSS-NR bundle from the CDN when it is missing; the guidance modal (with the manual RenoDX option) is only the fallback if the download fails.
+- **One Neural Rendering Card per Game**: A single card on every route enables Neural Rendering, with Pre-SR passes (OptiScaler) and the style preset, saved per game like Frame Generation.
 
 <p align="center">
   <img src="assets/preview-cyberpunk-mfg.webp" alt="Cyberpunk 2077 4x Multi-Frame Generation Unlock" width="620">
@@ -133,7 +136,8 @@ Scans and organizes your games automatically without manual configuration:
   - _For 4x Multi-Frame Generation Unlock_: NVIDIA GeForce RTX 40-Series (Ada Lovelace) GPU.
   - _For experimental DLSSG SM86 Frame Generation_: NVIDIA GeForce RTX 30-Series (Ampere), a 64-bit D3D12 executable, and the game's original DLSS-G integration — or, on the OptiScaler route, a DLSS, XeSS, or FSR upscaler for DLSS-G injection. See [RTX 30 setup](docs/RTX30-SM86.md).
 - **Storage**: ~15 MB free space.
-  - The optional SM86 proxy set requires about 115 MiB in the component cache and another 115 MiB per installed game, plus the upstream runtime's extracted bundle cache.
+  - The optional SM86 payload (proxies, backend, kernel pack and runtime) requires about 55 MiB in the component cache and about 30 MiB per installed game. The Super Resolution / Ray Reconstruction packs add about 190 MiB to the cache (and per game while enabled) after a one-time 145 MB download. The Neural Rendering runtime adds about 280 MB to the component cache.
+  - SM86 0.4 needs an NVIDIA driver of R580 or newer.
   - Reinstalling or switching an SM86 installation temporarily requires space for an additional copy of its managed files for rollback.
 
 ---
@@ -162,7 +166,7 @@ The release links below point to the original upstream project and **do not incl
    - Select your **Rendering backend** (`ReShade` or `OptiScaler DLSS-NR`).
    - If using ReShade, select your **Installation route** (`Native DLSS (RenoDX)` or `DLSS 5 Feeder`).
    - If supported by your hardware and game engine, toggle **`Pre-SR Multipass`** (`1x`, `2x`, or `3x` passes) or **`Frame Generation`**. The FG control identifies the selected backend and explains unsupported configurations.
-   - For RTX 30, opt into **`DLSSG SM86 (experimental, RTX 30)`** and choose a **2x–6x ceiling** (5x/6x require SM86 0.3.5+ (Studio pins 0.4.3) and the game's own DLSS-G; injection is capped at 4x). The installer downloads and verifies the runtime when selected.
+   - For RTX 30, opt into **`DLSSG SM86 (experimental, RTX 30)`** and choose a **2x–6x ceiling** (5x/6x need the game's own DLSS-G; injection is capped at 4x). The installer downloads and verifies the runtime when selected, and the sheet offers the SM86 preset, quality, Super Resolution / Ray Reconstruction, HUD and log options.
 4. **Click "Install DLSS 5"** (ensuring the game is closed).
 5. **Launch Your Game**: Launch via the "Launch Game" button or your regular launcher. For SM86, enable DLSS Frame Generation in the game's own settings.
 6. **10-Foot Big Picture Mode**:

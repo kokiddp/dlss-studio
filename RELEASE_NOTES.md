@@ -2,7 +2,7 @@
 
 ### RTX 30 fork integration
 
-- Integrates upstream Studio 2.0.1 while retaining the fork's experimental RTX 30 backend and deployment/recovery protections.
+- Integrates upstream Studio 2.0.3 while retaining the fork's experimental RTX 30 backend and deployment/recovery protections.
 - Updates DLSSG SM86 to pinned 0.4.3 (`75f8cd65fa45a2166b50879c18c57d7f3d03f33c`): individually verified proxies, backend, kernel pack, bundled DLSS-G runtime (XeSS-FG pack not deployed; deployed to a `dlssg_sm86\` folder) and notices. The INI is written in the 0.4 layout (`[DLSSG] Optimized` / `Preset`); 0.3.x spellings that 0.4 rejects are dropped when an INI is carried over. 0.4 requires NVIDIA driver R580 or newer. Upstream 0.3.5 fixes a defect present since 0.3.0 where re-creating the frame-generation feature (menu/resolution/quality changes, toggling frame generation) could use the wrong optimized inference kernel, causing corrupted generated frames or random crashes/driver resets.
 - Adds SM86 options to the game sheet: FG preset (A/B/C), FG quality (Precise / Fast / Performance), DLSS Super Resolution and Ray Reconstruction acceleration (Off / Performance / Precision, downloaded once from the pinned release archive), in-game timing HUD and verbose log. Big Picture keeps the values already in the INI.
 - Neural Rendering runtime is fetched automatically: deploying from the desktop app, Big Picture or the Frame Generation CLI downloads the Streamline + DLSS-NR bundle (`nvngx_dlssnr.dll`) from the CDN when it is missing, instead of only showing manual instructions. The guidance modal stays as the fallback if the download fails, and the startup check now also looks for `nvngx_dlssnr.dll`.
@@ -10,6 +10,9 @@
 - Adds 5x and 6x ceiling options to the SM86 multiplier selector, matching the 0.3.5 runtime's raised cap (`MaxGeneratedFrames` up to 5). The Ada/RTX 40 MFG-unlock route is unaffected and remains capped at 4x.
 - Restores the installed SM86 multiplier in the game sheet. Renderer **Force Override** does not bypass GPU/API/native-FG, integrity, ownership, or recovery checks.
 - Big Picture mode uses the same Frame Generation policy as the desktop sheet: RTX 30 deploys SM86 with 2x–6x ceilings (downloading the verified runtime when needed) and no longer shows the RTX 40 hardware advisory.
+- The game sheet has one **Neural Rendering** card on every route: enable flag, Pre-SR passes (OptiScaler) and style preset, saved per game like Frame Generation.
+- Reinstalling SM86 without options (Big Picture, CLI) keeps INI values Studio cannot represent; runtime logs under `dlssg_sm86\logs` no longer block reinstalls; the Clean action keeps proxy slots another mod has taken over; downloads use a 60 s idle timeout instead of a 5 minute total deadline.
+- Requires an NVIDIA driver of R580 or newer for SM86 0.4.
 - RTX 30 support remains experimental; see [setup and validation](docs/RTX30-SM86.md).
 
 ### Graphics API detection fixes

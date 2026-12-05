@@ -7,12 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [2.0.3] - Unreleased
 
 ### Added
+- **Upstream 2.0.3 merged**: Sunshine / Apollo streaming lifecycle, Neural Rendering deployment gating with the Streamline guidance modal, Cloudflare R2 add-on CDN, RenoDX engine priority resolution with PE-header versioning, OptiScaler Skynizz v1.2.1 and the journal parity / vanilla backup continuity rework. The fork's RTX 30 backend, scan fixes and translations were ported onto upstream's split module layout (`routes/sm86.rs`, `scan/`, `journal/`, `i18n/langs/`).
+- **DLSSG SM86 0.4.3**: pinned to commit `75f8cd6`. The proxies are now small loaders and the backend, kernel pack and bundled DLSS-G runtime are deployed into a `dlssg_sm86\` folder (journaled, removed on restore). Managed 0.3.4 / 0.3.5 installs are recognised and upgraded in place with rollback. Requires NVIDIA driver R580 or newer.
+- **SM86 options per game**: FG preset (A / B / C), FG quality (Precise / Fast / Performance), DLSS Super Resolution and Ray Reconstruction acceleration (Off / Performance / Precision; packs downloaded once from the SHA-256 pinned release archive and removed when switched off), in-game timing HUD and verbose log. Big Picture and the CLI keep whatever the INI already holds.
+- **Automatic Neural Rendering runtime**: deploying from the desktop app, Big Picture or the Frame Generation CLI downloads the Streamline + DLSS-NR bundle when `nvngx_dlssnr.dll` is missing; the guidance modal remains the failure fallback and now shows the error.
+- **Single Neural Rendering card per game** on every route: enable flag, Pre-SR passes (OptiScaler) and style preset, saved per game like Frame Generation.
 - **Experimental RTX 30 DLSS-G Injection (OptiScaler route)**: D3D12 games with their own upscaler (DLSS 2+, XeSS, FSR 2, or FSR 3.1 / FidelityFX API DLL) but no DLSS-G can now use DLSSG SM86 on RTX 30. OptiScaler feeds DLSS-G from the upscaler inputs (`FGInput=upscaler`, `FGOutput=dlssg`) through an isolated Streamline 2.14.1 stack in `OptiScaler/streamline`, with 2x–4x ceilings; XeSS/FSR-only games also get Studio's DLSS runtime inside `OptiScaler/`. Games bundling their own Streamline are refused; preflight rejects higher ceilings and missing Streamline or DLSS runtime payloads before changing files. Desktop and Big Picture show the injected limits and a dedicated description. See [RTX 30 setup](docs/RTX30-SM86.md#dlss-g-injection-through-optiscaler).
 
 ### Fixed
+- **SM86 reinstall after the game has run**: runtime logs under `dlssg_sm86\logs` no longer block reinstalls and backend switches.
+- **Owned files are never restored as originals**: an updated Studio-owned file (for example the SM86 notices on an upgrade) is no longer backed up as a vanilla original.
+- **Clean keeps foreign proxies**: the Clean action deletes a proxy slot only while it is still a Studio hook.
+- **Large downloads**: a 60 s idle timeout replaces the 300 s total deadline, so the 235 MB Neural Rendering bundle and the 145 MB SM86 pack complete on slow links.
 - **Unreal Project Plugin Detection**: DLSS, DLSS-G, Streamline, XeSS and FSR DLLs shipped in a project's own plugins (`<Project>/Plugins/<Plugin>/Binaries/ThirdParty/Win64`, e.g. Manor Lords) or in `Engine/Plugins/Marketplace` were beyond the scan depth, so such games showed no DLSS, no native DLSS-G, and could be misrouted to DLSS-G injection. Engine and project plugin folders are now probed.
 - **Path-Aware Native DLSS Detection**: `has_native_dlss` matched Studio's added-file history by name, so once any route had added an `nvngx_dlss.dll` the game's own copy elsewhere was never native again. Only the exact path Studio added is excluded now.
 - **XeSS/FSR Upscaler Detection**: `has_native_upscaler` only inspected the scanner's file list, which records NVIDIA runtimes alone, so OptiScaler advisories treated XeSS/FSR games as having no upscaler. XeSS, FSR 2 and FidelityFX API DLLs are now found beside the game, ignoring OptiScaler's own copies and files Studio added.
