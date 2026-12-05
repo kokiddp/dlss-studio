@@ -124,9 +124,22 @@ pub fn extract_streamline_from_sdk(file: fs::File, out_dir: &Path) -> Result<(),
                 }
                 // Only take Streamline / DLSS DLLs: sl.*, nvngx_dlss*.dll
                 if lower.starts_with("sl.") || lower.starts_with("nvngx_dlss") {
+                    // Extract beside the target and rename once complete and size-checked,
+                    // so an interrupted extraction never leaves a truncated DLL that
+                    // the cache check would accept.
                     let outpath = out_dir.join(file_name);
-                    let mut outfile = fs::File::create(&outpath).map_err(|e| format!("Failed to create {}: {}", outpath.display(), e))?;
-                    std::io::copy(&mut f, &mut outfile).map_err(|e| format!("Extraction error for {}: {}", file_name, e))?;
+                    let temp = out_dir.join(format!("{file_name}.part"));
+                    let expected = f.size();
+                    let written = {
+                        let mut outfile = fs::File::create(&temp).map_err(|e| format!("Failed to create {}: {}", temp.display(), e))?;
+                        std::io::copy(&mut f, &mut outfile).map_err(|e| { let _ = fs::remove_file(&temp); format!("Extraction error for {}: {}", file_name, e) })?
+                    };
+                    if written != expected {
+                        let _ = fs::remove_file(&temp);
+                        return Err(format!("Extraction of {} is incomplete ({} of {} bytes)", file_name, written, expected));
+                    }
+                    if outpath.exists() { let _ = fs::remove_file(&outpath); }
+                    fs::rename(&temp, &outpath).map_err(|e| format!("Failed to finalize {}: {}", outpath.display(), e))?;
                     extracted_count += 1;
                 }
             }

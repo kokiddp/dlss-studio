@@ -425,6 +425,7 @@ pub fn App() -> Element {
     let mut mfg_choice = use_signal(move || init_mfg);
     let mut mfg_multiplier = use_signal(|| 4u32);
     let mut sm86_settings = use_signal(crate::core::sm86_fg::Sm86Settings::default);
+    let mut sm86_loaded = use_signal(|| None::<crate::core::sm86_fg::Sm86Settings>);
     let mut nr_style_choice = use_signal(|| true);
     let mut nr_style_preset = use_signal(|| 0usize);
     let mut job_lines = use_signal(|| vec!["@{status_ready}".to_string()]);
@@ -699,6 +700,7 @@ pub fn App() -> Element {
                             .filter(|m| m.frame_gen_backend == Some(crate::core::framegen::FrameGenBackend::DlssgSm86))
                             .map(|_| crate::core::compatibility::deployment_mod_root(&g.dir, &g.exe_path))
                             .and_then(|root| crate::core::sm86_fg::installed_settings(&root));
+                        sm86_loaded.set(installed_sm86);
                         sm86_settings.set(installed_sm86.unwrap_or_default());
                     }
                 }
@@ -4372,6 +4374,7 @@ pub fn App() -> Element {
                                                             let opti_passes_val = *opti_passes.read();
                                                             let mfg_choice_val = *mfg_choice.read();
                                                             let mfg_multiplier_val = *mfg_multiplier.read();
+                                                            let sm86_loaded_val = *sm86_loaded.read();
                                                             let mut sm86_settings_val = *sm86_settings.read();
                                                             if sm86_injected_val {
                                                                 sm86_settings_val.super_resolution = crate::core::sm86_fg::Sm86Accel::Off;
@@ -4443,7 +4446,7 @@ pub fn App() -> Element {
                                                                     let deploy_opts = crate::core::routes::DeployOptions {
                                                                         frame_gen_backend: Some(if mfg_choice_val { fg_capability.backend } else { crate::core::framegen::FrameGenBackend::None }),
                                                                         frame_gen_gpu: Some(frame_gen_gpu),
-                                                                        sm86_settings: (fg_capability.backend == crate::core::framegen::FrameGenBackend::DlssgSm86).then_some(sm86_settings_val),
+                                                                        sm86_settings: if fg_capability.backend == crate::core::framegen::FrameGenBackend::DlssgSm86 && sm86_loaded_val != Some(sm86_settings_val) { Some(sm86_settings_val) } else { None },
                                                                         game_name: Some(target_game.name.clone()),
                                                                         game_dir: target_game.dir.clone(),
                                                                         exe_path: target_game.exe_path.clone(),

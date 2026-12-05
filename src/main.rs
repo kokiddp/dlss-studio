@@ -59,6 +59,17 @@ fn main() {
         let game_dir = std::path::PathBuf::from(&args[2]);
         let exe_path = std::path::PathBuf::from(&args[3]);
         let passes = args.get(4).and_then(|p| p.parse::<u32>().ok()).unwrap_or(1);
+        // pre_sr needs the Neural Rendering runtime; fetch it when missing.
+        if !core::addons::is_dlssnr_cached() {
+            println!("Downloading Streamline + Neural Rendering runtime...");
+            let fetched = tokio::runtime::Runtime::new()
+                .map_err(|e| e.to_string())
+                .and_then(|runtime| runtime.block_on(core::addons::ensure_neural_rendering_runtime(|_| {})));
+            if let Err(error) = fetched {
+                eprintln!("[DEPLOY_ERROR] {error}");
+                return;
+            }
+        }
         let opts = core::routes::DeployOptions {
             frame_gen_backend: None,
             frame_gen_gpu: None,
