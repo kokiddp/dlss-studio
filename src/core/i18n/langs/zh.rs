@@ -537,6 +537,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_hud" => Some("在游戏中显示耗时 HUD"),
         "sm86_opt_log" => Some("详细日志"),
         "sm86_opt_note" => Some("部署时生效。更改后请重启游戏。"),
+        "feature_nr_title" => Some("Neural Rendering"),
         "sm86_opt_sr" => Some("Super Resolution"),
         "sm86_opt_rr" => Some("Ray Reconstruction"),
         "sm86_opt_accel_off" => Some("关闭（游戏默认）"),

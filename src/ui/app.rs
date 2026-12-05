@@ -3638,7 +3638,9 @@ pub fn App() -> Element {
                         let has_override = active_advisories.iter().any(|a| a.severity == crate::core::advisories::AdvisorySeverity::Warning);
 
                         let show_pre_sr = effective_backend == "optiscaler";
-                        let show_nr_style = effective_backend == "reshade" || (effective_backend == "optiscaler" && *opti_pre_sr.read());
+                        let nr_desc_key = if show_pre_sr { "feature_presr_desc" } else { "feature_nr_style_desc" };
+                        let nr_on = if show_pre_sr { *opti_pre_sr.read() } else { *nr_style_choice.read() };
+                        let _show_nr_style = effective_backend == "reshade" || (effective_backend == "optiscaler" && *opti_pre_sr.read());
                         let feeder_label = if is_dx11 {
                             crate::core::i18n::t(&current_lang.read(), "feeder_label_dx11")
                         } else if is_vulkan {
@@ -4045,65 +4047,44 @@ pub fn App() -> Element {
                                     }
                                 }
 
-                                        if show_pre_sr {
-                                            div { class: if *opti_pre_sr.read() { "sheet-feature-card on" } else { "sheet-feature-card" },
+                                            div { class: if nr_on { "sheet-feature-card on" } else { "sheet-feature-card" },
                                                 input {
                                                     type: "checkbox",
-                                                    id: "chkPreSr",
-                                                    checked: *opti_pre_sr.read(),
-                                                    onchange: move |e| opti_pre_sr.set(e.checked())
+                                                    id: "chkNeuralRendering",
+                                                    checked: nr_on,
+                                                    onchange: move |e| {
+                                                        opti_pre_sr.set(e.checked());
+                                                        nr_style_choice.set(e.checked());
+                                                    }
                                                 }
                                                 div { class: "body",
                                                     div { class: "t",
                                                         label {
-                                                            r#for: "chkPreSr",
+                                                            r#for: "chkNeuralRendering",
                                                             class: "t-left",
                                                             style: "cursor: pointer;",
-                                                            span { "{crate::core::i18n::t(&current_lang.read(), \"feature_presr_title\")}" }
+                                                            span { "{crate::core::i18n::t(&current_lang.read(), \"feature_nr_title\")}" }
                                                             span { class: "tag accent", "{crate::core::i18n::t(&current_lang.read(), \"feature_presr_tag\")}" }
                                                         }
-                                                        div { class: "passes-ctrl",
-                                                            span { "{crate::core::i18n::t(&current_lang.read(), \"feature_presr_passes\")}" }
-                                                            select {
-                                                                class: "passes-select",
-                                                                value: "{opti_passes}",
-                                                                disabled: !*opti_pre_sr.read(),
-                                                                onchange: move |e| opti_passes.set(e.value().parse::<u32>().unwrap_or(1)),
-                                                                option { value: "1", "1x" }
-                                                                option { value: "2", "2x" }
-                                                                option { value: "3", "3x" }
+                                                        div { class: "passes-ctrl", style: "flex-wrap: wrap; gap: 8px 14px;",
+                                                            if show_pre_sr {
+                                                                span { "{crate::core::i18n::t(&current_lang.read(), \"feature_presr_passes\")}" }
+                                                                select {
+                                                                    class: "passes-select",
+                                                                    value: "{opti_passes}",
+                                                                    disabled: !nr_on,
+                                                                    onchange: move |e| opti_passes.set(e.value().parse::<u32>().unwrap_or(1)),
+                                                                    option { value: "1", "1x" }
+                                                                    option { value: "2", "2x" }
+                                                                    option { value: "3", "3x" }
+                                                                }
                                                             }
-                                                        }
-                                                    }
-                                                    div { class: "d", "{crate::core::i18n::t(&current_lang.read(), \"feature_presr_desc\")}" }
-                                                }
-                                            }
-                                        }
-
-                                        if show_nr_style {
-                                            div { class: if *nr_style_choice.read() { "sheet-feature-card on" } else { "sheet-feature-card" },
-                                                input {
-                                                    type: "checkbox",
-                                                    id: "chkNrStyle",
-                                                    checked: *nr_style_choice.read(),
-                                                    onchange: move |e| nr_style_choice.set(e.checked())
-                                                }
-                                                div { class: "body",
-                                                    div { class: "t",
-                                                        label {
-                                                            r#for: "chkNrStyle",
-                                                            class: "t-left",
-                                                            style: "cursor: pointer;",
-                                                            span { "{crate::core::i18n::t(&current_lang.read(), \"feature_nr_style_title\")}" }
-                                                            span { class: "tag accent", "{crate::core::i18n::t(&current_lang.read(), \"feature_nr_style_tag\")}" }
-                                                        }
-                                                        div { class: "passes-ctrl",
                                                             span { "{crate::core::i18n::t(&current_lang.read(), \"feature_nr_style_label\")}" }
                                                             select {
                                                                 class: "passes-select",
                                                                 style: "min-width: 140px;",
                                                                 value: "{nr_style_preset}",
-                                                                disabled: !*nr_style_choice.read(),
+                                                                disabled: !nr_on,
                                                                 onchange: move |e| nr_style_preset.set(e.value().parse::<usize>().unwrap_or(0)),
                                                                 option { value: "0", "{crate::core::i18n::t(&current_lang.read(), \"preview_model_a\")}" }
                                                                 option { value: "1", "{crate::core::i18n::t(&current_lang.read(), \"preview_model_b\")}" }
@@ -4111,10 +4092,9 @@ pub fn App() -> Element {
                                                             }
                                                         }
                                                     }
-                                                    div { class: "d", "{crate::core::i18n::t(&current_lang.read(), \"feature_nr_style_desc\")}" }
+                                                    div { class: "d", "{crate::core::i18n::t(&current_lang.read(), nr_desc_key)}" }
                                                 }
                                             }
-                                        }
 
                                         if show_mfg {
                                             div { class: if *mfg_choice.read() { "sheet-feature-card on" } else { "sheet-feature-card" },
@@ -4417,6 +4397,7 @@ pub fn App() -> Element {
                                                                             Err(e) => {
                                                                                 // Leave the modal open: it shows the error and the manual option.
                                                                                 streamline_modal_msg.set(format!("Error: {}", e));
+                                                                                job_lines.set(vec![format!("[ERROR] Neural Rendering runtime: {e}")]);
                                                                                 is_busy.set(false);
                                                                                 return;
                                                                             }
@@ -5287,6 +5268,9 @@ pub fn App() -> Element {
                                         }
                                     }
                                 } else {
+                                    if dl_msg.starts_with("Error") {
+                                        p { style: "margin:0 0 10px 0; font-size:0.84rem; color:#f87171; line-height:1.4;", "{dl_msg}" }
+                                    }
                                     button {
                                         class: "btn-primary",
                                         style: "width:100%; padding:10px 16px; font-weight:600; font-size:0.9rem; border-radius:8px; display:flex; justify-content:center; align-items:center; gap:8px;",

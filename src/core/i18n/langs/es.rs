@@ -536,6 +536,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_hud" => Some("Mostrar HUD de tiempos en el juego"),
         "sm86_opt_log" => Some("Registro detallado"),
         "sm86_opt_note" => Some("Se aplica al desplegar. Reinicia el juego tras cambiarlo."),
+        "feature_nr_title" => Some("Neural Rendering"),
         "sm86_opt_sr" => Some("Super Resolution"),
         "sm86_opt_rr" => Some("Ray Reconstruction"),
         "sm86_opt_accel_off" => Some("Desactivado (predeterminado del juego)"),

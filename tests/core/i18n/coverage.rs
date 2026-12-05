@@ -407,7 +407,7 @@ fn test_all_new_dictionary_keys_coverage() {
         "sm86_opt_tier_perf",
         "sm86_opt_hud",
         "sm86_opt_log",
-        "sm86_opt_note",
+        "sm86_opt_note", "feature_nr_title",
         "sm86_opt_sr",
         "sm86_opt_rr",
         "sm86_opt_accel_off",

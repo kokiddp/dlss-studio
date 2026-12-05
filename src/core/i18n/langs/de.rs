@@ -536,6 +536,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_hud" => Some("Timing-HUD im Spiel anzeigen"),
         "sm86_opt_log" => Some("Ausführliches Protokoll"),
         "sm86_opt_note" => Some("Wird beim Deploy angewendet. Spiel nach der Änderung neu starten."),
+        "feature_nr_title" => Some("Neural Rendering"),
         "sm86_opt_sr" => Some("Super Resolution"),
         "sm86_opt_rr" => Some("Ray Reconstruction"),
         "sm86_opt_accel_off" => Some("Aus (Spielstandard)"),

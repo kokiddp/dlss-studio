@@ -153,6 +153,12 @@ pub fn clean_untracked_mods_with_exe(game_dir: &Path, exe_path: Option<&Path>) -
                 continue;
             }
             let target_file = resolve_target_path(game_dir, rel);
+            // Proxy slots are shared with other mods: delete one only while it is
+            // still a recognised Studio-deployed hook, never a foreign replacement.
+            let name = target_file.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
+            if crate::core::sm86_fg::PROXIES.iter().any(|p| p.0 == name) && target_file.exists() && !is_proxy_hook(&target_file) {
+                continue;
+            }
             if target_file.exists() && fs::remove_file(&target_file).is_ok() {
                 if !removed.contains(rel) {
                     removed.push(rel.clone());

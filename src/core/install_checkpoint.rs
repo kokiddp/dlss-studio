@@ -69,8 +69,8 @@ pub fn begin(game: &Path) -> io::Result<bool> {
         for rel in paths { checkpoint.capture(game, &root, &rel)?; }
         // Validate vanilla backups before any existing installation is changed.
         for item in &checkpoint.previous.replaced {
-            let path = bdir.join(checkpoint.previous.backup_prefix.as_deref().unwrap_or(""))
-                .join(relative_path(&item.rel)?);
+            relative_path(&item.rel)?;
+            let path = journal::restore::find_backup_file(&bdir, checkpoint.previous.backup_prefix.as_deref(), &item.rel);
             if !path.is_file() {
                 return Err(io::Error::new(io::ErrorKind::NotFound, "Original backup is missing"));
             }

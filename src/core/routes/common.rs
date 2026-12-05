@@ -53,6 +53,11 @@ pub struct DeployResult {
 
 pub fn is_known_mod_file(dest: &Path) -> bool {
     let name = dest.file_name().and_then(|n| n.to_str()).unwrap_or("").to_lowercase();
+    if name == crate::core::sm86_fg::NOTICE_NAME.to_ascii_lowercase()
+        || dest.components().any(|c| c.as_os_str().eq_ignore_ascii_case(crate::core::sm86_fg::RUNTIME_DIR))
+    {
+        return true;
+    }
     if name == "optiscaler.ini"
         || name == "optiscaler.log"
         || name == "optiscaler.dll"
@@ -375,11 +380,8 @@ pub fn carry_forward_existing_backups(
         manifest.frame_gen_proxies = prev.frame_gen_proxies.clone();
         let prev_bdir = crate::core::journal::backup_dir(game_dir);
         for item in prev.replaced {
-            let old_backup_file = if let Some(ref p) = prev.backup_prefix {
-                prev_bdir.join(p).join(&item.rel)
-            } else {
-                prev_bdir.join(&item.rel)
-            };
+            // Same lookup as Restore: the journaled prefix first, then originals/.
+            let old_backup_file = crate::core::journal::restore::find_backup_file(&prev_bdir, prev.backup_prefix.as_deref(), &item.rel);
             if !old_backup_file.is_file() {
                 return Err(std::io::Error::new(std::io::ErrorKind::NotFound, format!("Missing original backup: {}", old_backup_file.display())));
             }
@@ -453,7 +455,10 @@ pub fn track_and_copy(
             return Ok(());
         }
 
-        let is_mod_artifact = is_known_mod_file(dest);
+        // A file Studio already owns (journaled as added) is never a vanilla original,
+        // even when its name is not a recognised mod file: otherwise an upgrade would
+        // back up the previous Studio copy and restore it as if it were the game's.
+        let is_mod_artifact = is_known_mod_file(dest) || manifest.added.contains(&rel);
 
         if is_mod_artifact {
             if !manifest.added.contains(&rel) && !manifest.replaced.iter().any(|r| r.rel == rel) {

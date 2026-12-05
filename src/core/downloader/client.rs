@@ -206,7 +206,10 @@ where
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36 DLSS-Studio/1.0")
         .redirect(reqwest::redirect::Policy::limited(10))
         .connect_timeout(std::time::Duration::from_secs(20))
-        .timeout(std::time::Duration::from_secs(300))
+        // No total deadline: the Neural Rendering bundle (235 MB) and the SM86 pack
+        // (145 MB) need longer than 5 minutes on a slow link. A stalled connection is
+        // still caught by the idle timeout between reads.
+        .read_timeout(std::time::Duration::from_secs(60))
         .tcp_keepalive(std::time::Duration::from_secs(30))
         .build()
         .map_err(|e| format!("HTTP client error: {}", e))?;

@@ -537,6 +537,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_hud" => Some("ゲーム内にタイミング HUD を表示"),
         "sm86_opt_log" => Some("詳細ログ"),
         "sm86_opt_note" => Some("デプロイ時に適用されます。変更後はゲームを再起動してください。"),
+        "feature_nr_title" => Some("Neural Rendering"),
         "sm86_opt_sr" => Some("Super Resolution"),
         "sm86_opt_rr" => Some("Ray Reconstruction"),
         "sm86_opt_accel_off" => Some("オフ（ゲームの既定）"),

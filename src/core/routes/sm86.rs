@@ -193,6 +193,11 @@ fn check_cleanup_directory_ownership(game_dir: &Path, mod_root: &Path) -> Result
                 return Err(format!("Cleanup directory contains a symlink: {}. Resolve it before installing.", entry.path().display()));
             }
             if !entry.file_type().is_file() { continue; }
+            // The SM86 runtime writes its own logs under dlssg_sm86\logs once the game
+            // has run; they are runtime output, not user files, and are never deleted
+            // by renderer cleanup.
+            let components = entry.path().components().map(|c| c.as_os_str().to_string_lossy().to_ascii_lowercase()).collect::<Vec<_>>();
+            if components.iter().any(|c| c == crate::core::sm86_fg::RUNTIME_DIR) && components.iter().any(|c| c == "logs") { continue; }
             let owned = manifest.as_ref().map(|m| {
                 m.added.iter().any(|rel| game_dir.join(rel) == entry.path())
                     || m.replaced.iter().any(|item| game_dir.join(&item.rel) == entry.path())
@@ -502,6 +507,44 @@ mod tests {
         assert!(check_cleanup_directory_ownership(&game, &game).is_err());
         assert_eq!(fs::read(game.join("reshade-shaders/user.fx")).unwrap(), b"user data");
         fs::remove_dir_all(game).unwrap();
+    }
+
+    #[test]
+    fn runtime_logs_do_not_block_a_reinstall() {
+        let game = sm86_test_dir("runtime-logs");
+        fs::create_dir_all(game.join("dlssg_sm86/logs")).unwrap();
+        fs::write(game.join("dlssg_sm86/fg.dll"), b"managed").unwrap();
+        save_manifest(&game, &ActiveManifest {
+            added: vec!["dlssg_sm86\\fg.dll".into()],
+            added_dirs: vec!["dlssg_sm86".into()], ..Default::default()
+        }).unwrap();
+        // The game has run: the runtime wrote its own log under dlssg_sm86\logs.
+        fs::write(game.join("dlssg_sm86/logs/dlssg_sm86.log"), b"log").unwrap();
+        assert!(check_cleanup_directory_ownership(&game, &game).is_ok());
+        // Anything else the user put in the managed folder is still protected.
+        fs::write(game.join("dlssg_sm86/user.txt"), b"user").unwrap();
+        assert!(check_cleanup_directory_ownership(&game, &game).is_err());
+        fs::remove_dir_all(game).unwrap();
+    }
+
+    #[test]
+    fn updated_studio_owned_file_is_not_backed_up_as_an_original() {
+        let root = sm86_test_dir("owned-update");
+        let game = root.join("game");
+        fs::create_dir_all(&game).unwrap();
+        let backup = crate::core::journal::backup_dir(&game).join("originals/test");
+        let src = root.join("notice.txt");
+        let dest = game.join("custom_studio_file.dat");
+        let mut manifest = ActiveManifest { backup_prefix: Some("originals/test".into()), ..Default::default() };
+        fs::write(&src, b"version one").unwrap();
+        track_and_copy(&mut manifest, &game, &backup, &src, &dest, "test", &mut Vec::new()).unwrap();
+        fs::write(&src, b"version two, longer").unwrap();
+        track_and_copy(&mut manifest, &game, &backup, &src, &dest, "test", &mut Vec::new()).unwrap();
+        assert!(manifest.added.iter().any(|a| a == "custom_studio_file.dat"));
+        assert!(manifest.replaced.is_empty(), "an owned file must not become a vanilla original");
+        assert!(!backup.join("custom_studio_file.dat").exists());
+        assert_eq!(fs::read(&dest).unwrap(), b"version two, longer");
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

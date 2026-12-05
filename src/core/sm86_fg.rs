@@ -328,27 +328,52 @@ pub fn configure_ini_with(base: &str, multiplier: u32, settings: Option<&Sm86Set
     if !(2..=6).contains(&multiplier) {
         return Err("SM86 multiplier ceiling must be 2x, 3x, 4x, 5x or 6x".into());
     }
+    let preserve = settings.is_none();
     let settings = settings.copied().unwrap_or_else(|| Sm86Settings::from_ini(base));
     let (optimized, mode) = match settings.tier {
         Sm86Tier::Precise => ("1", "Quality"),
         Sm86Tier::Fast => ("2", "Quality"),
         Sm86Tier::Performance => ("1", "Performance"),
     };
-    let mut values = vec![
-        ("General", "Enabled", "1"),
-        ("FrameGeneration", "Engine", "DLSS"),
-        ("DLSSG", "Optimized", optimized),
-        ("DLSSG", "Mode", mode),
-        ("DLSSG", "Preset", settings.preset.as_str()),
-        ("Logging", "Level", if settings.verbose_log { "2" } else { "1" }),
-        ("Logging", "Directory", "dlssg_sm86\\logs"),
-        ("Runtime", "Mode", "Bundled"),
-        ("Debug", "DebugHud", if settings.debug_hud { "1" } else { "0" }),
-        ("SuperResolution", "Mode", settings.super_resolution.sr_value()),
-        ("RayReconstruction", "Mode", settings.ray_reconstruction.rr_value()),
+    let mut values: Vec<(&str, &str, String)> = vec![
+        ("General", "Enabled", "1".into()),
+        ("FrameGeneration", "Engine", "DLSS".into()),
+        ("DLSSG", "Optimized", optimized.into()),
+        ("DLSSG", "Mode", mode.into()),
+        ("DLSSG", "Preset", settings.preset.as_str().into()),
+        ("Logging", "Level", if settings.verbose_log { "2" } else { "1" }.into()),
+        ("Logging", "Directory", "dlssg_sm86\\logs".into()),
+        ("Runtime", "Mode", "Bundled".into()),
+        ("Debug", "DebugHud", if settings.debug_hud { "1" } else { "0" }.into()),
+        ("SuperResolution", "Mode", settings.super_resolution.sr_value().into()),
+        ("RayReconstruction", "Mode", settings.ray_reconstruction.rr_value().into()),
     ];
     if settings.debug_hud {
-        values.push(("Debug", "ToggleOfficialKey", "F9"));
+        values.push(("Debug", "ToggleOfficialKey", "F9".into()));
+    }
+    // No options supplied (Big Picture, CLI, reinstall): keep every value the INI
+    // already holds, including ones Studio has no control for (Optimized=3, a custom
+    // hotkey, SR presets such as M-PERF). Only keys the INI lacks get defaults.
+    let mut keep_hotkey = false;
+    if preserve {
+        for (section, key, value) in values.iter_mut() {
+            if let Some(existing) = crate::core::ini::get_ini(base, section, key) {
+                // Structural keys (enable switch, engine, runtime mode, log directory)
+                // are always rewritten; only the user-facing options are kept.
+                let optional = matches!((*section, *key),
+                    ("DLSSG", _) | ("Logging", "Level") | ("Debug", "DebugHud")
+                    | ("SuperResolution", "Mode") | ("RayReconstruction", "Mode"));
+                if optional && !existing.trim().is_empty() {
+                    *value = existing.trim().to_string();
+                }
+            }
+        }
+        if let Some(key) = crate::core::ini::get_ini(base, "Debug", "ToggleOfficialKey") {
+            if !key.trim().is_empty() && !values.iter().any(|(s, k, _)| *s == "Debug" && *k == "ToggleOfficialKey") {
+                values.push(("Debug", "ToggleOfficialKey", key.trim().to_string()));
+            }
+            keep_hotkey = true;
+        }
     }
     // Spellings from 0.3.x INIs. 0.4.x no longer reads them, and a lone
     // `[FrameGeneration] Optimized` is `configuration_invalid`, which leaves
@@ -359,7 +384,7 @@ pub fn configure_ini_with(base: &str, multiplier: u32, settings: Option<&Sm86Set
         ("Compatibility", "OptimizedKernels"),
         ("Runtime", "CacheDirectory"),
     ];
-    if !settings.debug_hud {
+    if !settings.debug_hud && !keep_hotkey {
         retired.push(("Debug", "ToggleOfficialKey"));
     }
     // Remove every existing occurrence of managed keys first: Windows INI
@@ -380,7 +405,7 @@ pub fn configure_ini_with(base: &str, multiplier: u32, settings: Option<&Sm86Set
             && !retired.iter().any(|(s, k)| section.eq_ignore_ascii_case(s) && key.trim().eq_ignore_ascii_case(k))
     }).collect::<Vec<_>>().join(newline);
     for (section, key, value) in values {
-        text = set_ini(&text, section, key, value);
+        text = set_ini(&text, section, key, &value);
     }
     Ok(set_ini(
         &text,
@@ -513,6 +538,24 @@ mod tests {
         assert_eq!(get_ini(&kept, "FrameGeneration", "MaxGeneratedFrames"), Some("4".into()));
         assert_eq!(Sm86Settings::from_ini(&configure_ini("", 4).unwrap()), Sm86Settings::default());
         assert_eq!(get_ini(&ini, "Unrelated", "Key"), Some("1".into()));
+    }
+
+    #[test]
+    fn reinstall_without_options_keeps_values_studio_cannot_represent() {
+        let custom = "[DLSSG]\nOptimized=3\nMode=Quality\nPreset=B\n[Logging]\nLevel=3\n[Debug]\nDebugHud=0\nToggleOfficialKey=F8\n[SuperResolution]\nMode=M-PERF\n[FrameGeneration]\nEngine=XeSS\n";
+        let kept = configure_ini_with(custom, 3, None).unwrap();
+        assert_eq!(get_ini(&kept, "DLSSG", "Optimized"), Some("3".into()));
+        assert_eq!(get_ini(&kept, "DLSSG", "Preset"), Some("B".into()));
+        assert_eq!(get_ini(&kept, "Logging", "Level"), Some("3".into()));
+        assert_eq!(get_ini(&kept, "Debug", "ToggleOfficialKey"), Some("F8".into()));
+        assert_eq!(get_ini(&kept, "SuperResolution", "Mode"), Some("M-PERF".into()));
+        // The XeSS pack is not deployed, so the engine is always forced back to DLSS.
+        assert_eq!(get_ini(&kept, "FrameGeneration", "Engine"), Some("DLSS".into()));
+        assert_eq!(get_ini(&kept, "FrameGeneration", "MaxGeneratedFrames"), Some("2".into()));
+        // Explicit options still win.
+        let explicit = configure_ini_with(custom, 3, Some(&Sm86Settings::default())).unwrap();
+        assert_eq!(get_ini(&explicit, "DLSSG", "Optimized"), Some("1".into()));
+        assert_eq!(get_ini(&explicit, "Debug", "ToggleOfficialKey"), None);
     }
 
     #[test]

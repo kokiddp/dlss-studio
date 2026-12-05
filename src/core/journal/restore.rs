@@ -10,7 +10,7 @@ pub fn has_backup_available(game_dir: &Path) -> bool {
 
 /// Locates a backed-up original: the journaled prefix first, then `originals/`
 /// (directly or under any prefix folder).
-fn find_backup_file(bdir: &Path, prefix: Option<&str>, rel: &str) -> std::path::PathBuf {
+pub(crate) fn find_backup_file(bdir: &Path, prefix: Option<&str>, rel: &str) -> std::path::PathBuf {
     let primary = match prefix {
         Some(p) => bdir.join(p).join(rel),
         None => bdir.join(rel),

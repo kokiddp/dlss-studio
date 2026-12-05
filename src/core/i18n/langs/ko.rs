@@ -537,6 +537,7 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_hud" => Some("게임 내 타이밍 HUD 표시"),
         "sm86_opt_log" => Some("상세 로그"),
         "sm86_opt_note" => Some("배포 시 적용됩니다. 변경 후 게임을 다시 시작하세요."),
+        "feature_nr_title" => Some("Neural Rendering"),
         "sm86_opt_sr" => Some("Super Resolution"),
         "sm86_opt_rr" => Some("Ray Reconstruction"),
         "sm86_opt_accel_off" => Some("끄기(게임 기본값)"),
