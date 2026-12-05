@@ -225,7 +225,10 @@ fn main() {
                 let mut lines = Vec::new();
                 let download = tokio::runtime::Runtime::new()
                     .map_err(|e| e.to_string())
-                    .and_then(|runtime| runtime.block_on(core::sm86_fg::ensure_payload(&mut lines)));
+                    .and_then(|runtime| {
+                        let wanted = core::sm86_fg::settings_for_deploy(None, &game.dir, &game.exe_path);
+                        runtime.block_on(core::sm86_fg::ensure_payload_for(&wanted, &mut lines))
+                    });
                 if let Err(error) = download {
                     eprintln!("Deploy error: {error}");
                     return;

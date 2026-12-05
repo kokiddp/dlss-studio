@@ -59,6 +59,18 @@ pub const RUNTIME_FILES: [(&str, &str); 3] = [
     ("dlssg_sm86/kernels/fg_kernels.dll", "d57cbe0edb456da92fe61220a881b176e2d88190c1e4723f846842205dfa3bbf"),
     ("dlssg_sm86/runtime/nvngx_dlssg.dll", "cadee1aa6db3907babdc3285da2aebc4553d92b89c38ba3eae8abd8bba1bea72"),
 ];
+/// Super Resolution / Ray Reconstruction packs. The upstream repository does not
+/// track them: they only ship in the release archive, whose SHA-256 is pinned.
+pub const PACK_ARCHIVE_URL: &str = "https://github.com/sdli1995/dlssg_for_sm86/releases/download/0.4.3/dlssg-release-0.4.3-x64.zip";
+pub const PACK_ARCHIVE_SHA256: &str = "abc7ea3813d95558d6d46f5618145d35e413d897f61409e507e5ea951c009560";
+pub const SR_FILES: [(&str, &str); 2] = [
+    ("dlssg_sm86/sr/nvngx_dlss.dll", "858ccff96360c3098db9264cd6f13d04a027e09b6ce7ad5bbc297570e824b4f2"),
+    ("dlssg_sm86/sr/sr_kernels.dll", "eff57889e9f1a0a8a689c9d42f9d38c1ae6e978952eed04169d0c4da23ea6816"),
+];
+pub const RR_FILES: [(&str, &str); 2] = [
+    ("dlssg_sm86/rr/nvngx_dlssd.dll", "8be37e0da7a04852a84e45315f7d231ca59a3c3c71f6b4ea9680e883966b3cbf"),
+    ("dlssg_sm86/rr/rr_kernels.dll", "8e4695b6c80ebd3bf647c0fe8e5ecbef09fe660ca20e0e45a5d49b3a99088364"),
+];
 /// 0.3.5 proxies (self-contained 310.9 builds). Recognition only, so managed
 /// 0.3.5 installations can be upgraded, rolled back and removed.
 pub const LEGACY_PROXIES_035: [(&str, &str, &str); 4] = [
@@ -92,6 +104,28 @@ fn verify_hash(path: &Path, expected: &str) -> Result<(), String> {
         return Err(format!("SM86 integrity check failed: {}", path.display()));
     }
     Ok(())
+}
+
+impl Sm86Payload {
+    /// Files a given option set needs beyond the base payload.
+    pub fn pack_files(settings: &Sm86Settings) -> Vec<(&'static str, &'static str)> {
+        let mut files = Vec::new();
+        if settings.super_resolution != Sm86Accel::Off { files.extend(SR_FILES); }
+        if settings.ray_reconstruction != Sm86Accel::Off { files.extend(RR_FILES); }
+        files
+    }
+
+    /// Verifies the base payload and every pack the options require.
+    pub fn verify_for(&self, settings: &Sm86Settings) -> Result<(), String> {
+        self.verify()?;
+        for (rel, hash) in Self::pack_files(settings) {
+            if !self.directory.join(rel).is_file() {
+                return Err("The SM86 Super Resolution / Ray Reconstruction pack is missing; download it first".into());
+            }
+            verify_hash(&self.directory.join(rel), hash)?;
+        }
+        Ok(())
+    }
 }
 
 pub fn cache_directory() -> PathBuf {
@@ -174,6 +208,34 @@ pub enum Sm86Tier {
     Performance,
 }
 
+/// DLSS Super Resolution / Ray Reconstruction acceleration tier. Both are RTX 30 / 20
+/// only and need the extra packs (about 190 MB).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Sm86Accel {
+    /// Not touched: the game keeps its own DLSS.
+    #[default]
+    Off,
+    /// SR `Auto-PERF`, RR `Performance`: distilled / sparse kernels, fastest.
+    Performance,
+    /// SR `Auto-INT8`, RR `Mixed`: near-lossless INT8.
+    Precision,
+}
+
+impl Sm86Accel {
+    fn sr_value(self) -> &'static str {
+        match self { Self::Off => "Off", Self::Performance => "Auto-PERF", Self::Precision => "Auto-INT8" }
+    }
+    fn rr_value(self) -> &'static str {
+        match self { Self::Off => "Off", Self::Performance => "Performance", Self::Precision => "Mixed" }
+    }
+    fn parse_sr(value: &str) -> Self {
+        match value.trim().to_ascii_lowercase().as_str() { "auto-perf" => Self::Performance, "auto-int8" => Self::Precision, _ => Self::Off }
+    }
+    fn parse_rr(value: &str) -> Self {
+        match value.trim().to_ascii_lowercase().as_str() { "performance" => Self::Performance, "mixed" => Self::Precision, _ => Self::Off }
+    }
+}
+
 /// User-selectable SM86 options written to `dlssg_sm86.ini`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Sm86Settings {
@@ -183,6 +245,10 @@ pub struct Sm86Settings {
     pub debug_hud: bool,
     /// `[Logging] Level=2` instead of errors only.
     pub verbose_log: bool,
+    /// `[SuperResolution] Mode`.
+    pub super_resolution: Sm86Accel,
+    /// `[RayReconstruction] Mode`.
+    pub ray_reconstruction: Sm86Accel,
 }
 
 impl Sm86Settings {
@@ -202,11 +268,57 @@ impl Sm86Settings {
             tier,
             debug_hud: get("Debug", "DebugHud").map(|v| v.trim() == "1").unwrap_or(false),
             verbose_log: get("Logging", "Level").and_then(|v| v.trim().parse::<u32>().ok()).map(|v| v >= 2).unwrap_or(false),
+            super_resolution: get("SuperResolution", "Mode").map(|v| Sm86Accel::parse_sr(&v)).unwrap_or_default(),
+            ray_reconstruction: get("RayReconstruction", "Mode").map(|v| Sm86Accel::parse_rr(&v)).unwrap_or_default(),
         }
     }
 }
 
 /// Rewrites the managed keys and keeps whatever options the INI already holds.
+/// Base payload plus the packs the chosen options need. The packs only ship in the
+/// release archive (about 145 MB), so they are fetched only when a feature is on.
+pub async fn ensure_payload_for(settings: &Sm86Settings, log: &mut Vec<String>) -> Result<Sm86Payload, String> {
+    let payload = ensure_payload(log).await?;
+    let missing = Sm86Payload::pack_files(settings).into_iter()
+        .filter(|(rel, hash)| verify_hash(&payload.directory.join(rel), hash).is_err())
+        .collect::<Vec<_>>();
+    if missing.is_empty() {
+        return Ok(payload);
+    }
+    let archive = payload.directory.join("pack-archive.zip");
+    downloader::download_file_with_sha256(PACK_ARCHIVE_URL, &archive, PACK_ARCHIVE_SHA256).await?;
+    let directory = payload.directory.clone();
+    let extracted = tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let mut zip = zip::ZipArchive::new(fs::File::open(&archive).map_err(|e| e.to_string())?)
+            .map_err(|e| format!("SM86 pack archive: {e}"))?;
+        for (rel, hash) in missing {
+            let mut entry = zip.by_name(rel).map_err(|e| format!("SM86 pack archive lacks {rel}: {e}"))?;
+            let dest = directory.join(rel);
+            if let Some(parent) = dest.parent() { fs::create_dir_all(parent).map_err(|e| e.to_string())?; }
+            let mut out = fs::File::create(&dest).map_err(|e| e.to_string())?;
+            std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
+            drop(out);
+            if let Err(error) = verify_hash(&dest, hash) {
+                let _ = fs::remove_file(&dest);
+                return Err(error);
+            }
+        }
+        let _ = fs::remove_file(&archive);
+        Ok(())
+    }).await.map_err(|e| e.to_string())?;
+    extracted?;
+    log.push("[SM86] Verified Super Resolution / Ray Reconstruction pack".to_string());
+    payload.verify_for(settings)?;
+    Ok(payload)
+}
+
+/// Options the game's installed INI already holds, or the defaults for a new install.
+pub fn settings_for_deploy(explicit: Option<&Sm86Settings>, game_dir: &Path, exe_path: &Path) -> Sm86Settings {
+    explicit.copied().unwrap_or_else(|| {
+        installed_settings(&crate::core::compatibility::deployment_mod_root(game_dir, exe_path)).unwrap_or_default()
+    })
+}
+
 pub fn configure_ini(base: &str, multiplier: u32) -> Result<String, String> {
     configure_ini_with(base, multiplier, None)
 }
@@ -232,6 +344,8 @@ pub fn configure_ini_with(base: &str, multiplier: u32, settings: Option<&Sm86Set
         ("Logging", "Directory", "dlssg_sm86\\logs"),
         ("Runtime", "Mode", "Bundled"),
         ("Debug", "DebugHud", if settings.debug_hud { "1" } else { "0" }),
+        ("SuperResolution", "Mode", settings.super_resolution.sr_value()),
+        ("RayReconstruction", "Mode", settings.ray_reconstruction.rr_value()),
     ];
     if settings.debug_hud {
         values.push(("Debug", "ToggleOfficialKey", "F9"));
@@ -364,8 +478,20 @@ mod tests {
     use crate::core::ini::get_ini;
 
     #[test]
+    #[ignore = "Downloads the 145 MB release archive and hash-verifies the SR/RR packs"]
+    fn sr_rr_packs_download_and_verify() {
+        let settings = Sm86Settings { super_resolution: Sm86Accel::Precision, ray_reconstruction: Sm86Accel::Performance, ..Default::default() };
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let payload = runtime.block_on(ensure_payload_for(&settings, &mut Vec::new())).unwrap();
+        payload.verify_for(&settings).unwrap();
+        assert!(!payload.directory.join("pack-archive.zip").exists(), "archive is removed after extraction");
+        // Features that are off need no pack.
+        assert!(Sm86Payload::pack_files(&Sm86Settings::default()).is_empty());
+    }
+
+    #[test]
     fn settings_are_written_and_read_back() {
-        let chosen = Sm86Settings { preset: Sm86Preset::C, tier: Sm86Tier::Performance, debug_hud: true, verbose_log: true };
+        let chosen = Sm86Settings { preset: Sm86Preset::C, tier: Sm86Tier::Performance, debug_hud: true, verbose_log: true, super_resolution: Sm86Accel::Performance, ray_reconstruction: Sm86Accel::Precision };
         let ini = configure_ini_with("[Unrelated]\nKey=1\n", 3, Some(&chosen)).unwrap();
         assert_eq!(get_ini(&ini, "DLSSG", "Preset"), Some("C".into()));
         assert_eq!(get_ini(&ini, "DLSSG", "Mode"), Some("Performance".into()));
@@ -373,6 +499,8 @@ mod tests {
         assert_eq!(get_ini(&ini, "Debug", "DebugHud"), Some("1".into()));
         assert_eq!(get_ini(&ini, "Debug", "ToggleOfficialKey"), Some("F9".into()));
         assert_eq!(get_ini(&ini, "Logging", "Level"), Some("2".into()));
+        assert_eq!(get_ini(&ini, "SuperResolution", "Mode"), Some("Auto-PERF".into()));
+        assert_eq!(get_ini(&ini, "RayReconstruction", "Mode"), Some("Mixed".into()));
         assert_eq!(Sm86Settings::from_ini(&ini), chosen);
         // Fast tier is Optimized=2 with the Quality mode.
         let fast = configure_ini_with("", 2, Some(&Sm86Settings { tier: Sm86Tier::Fast, ..Default::default() })).unwrap();

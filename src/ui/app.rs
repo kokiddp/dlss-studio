@@ -4191,6 +4191,48 @@ pub fn App() -> Element {
                                                                 option { value: "fast", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_tier_fast\")}" }
                                                                 option { value: "performance", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_tier_perf\")}" }
                                                             }
+                                                            span { "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_sr\")}" }
+                                                            select {
+                                                                class: "passes-select",
+                                                                disabled: !*mfg_choice.read(),
+                                                                value: match sm86_settings.read().super_resolution {
+                                                                    crate::core::sm86_fg::Sm86Accel::Off => "off",
+                                                                    crate::core::sm86_fg::Sm86Accel::Performance => "performance",
+                                                                    crate::core::sm86_fg::Sm86Accel::Precision => "precision",
+                                                                },
+                                                                onchange: move |e| {
+                                                                    let accel = match e.value().as_str() {
+                                                                        "performance" => crate::core::sm86_fg::Sm86Accel::Performance,
+                                                                        "precision" => crate::core::sm86_fg::Sm86Accel::Precision,
+                                                                        _ => crate::core::sm86_fg::Sm86Accel::Off,
+                                                                    };
+                                                                    sm86_settings.with_mut(|s| s.super_resolution = accel);
+                                                                },
+                                                                option { value: "off", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_accel_off\")}" }
+                                                                option { value: "performance", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_accel_perf\")}" }
+                                                                option { value: "precision", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_accel_prec\")}" }
+                                                            }
+                                                            span { "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_rr\")}" }
+                                                            select {
+                                                                class: "passes-select",
+                                                                disabled: !*mfg_choice.read(),
+                                                                value: match sm86_settings.read().ray_reconstruction {
+                                                                    crate::core::sm86_fg::Sm86Accel::Off => "off",
+                                                                    crate::core::sm86_fg::Sm86Accel::Performance => "performance",
+                                                                    crate::core::sm86_fg::Sm86Accel::Precision => "precision",
+                                                                },
+                                                                onchange: move |e| {
+                                                                    let accel = match e.value().as_str() {
+                                                                        "performance" => crate::core::sm86_fg::Sm86Accel::Performance,
+                                                                        "precision" => crate::core::sm86_fg::Sm86Accel::Precision,
+                                                                        _ => crate::core::sm86_fg::Sm86Accel::Off,
+                                                                    };
+                                                                    sm86_settings.with_mut(|s| s.ray_reconstruction = accel);
+                                                                },
+                                                                option { value: "off", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_accel_off\")}" }
+                                                                option { value: "performance", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_accel_perf\")}" }
+                                                                option { value: "precision", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_accel_prec\")}" }
+                                                            }
                                                             label { style: "display: inline-flex; align-items: center; gap: 6px; cursor: pointer;",
                                                                 input {
                                                                     r#type: "checkbox",
@@ -4211,6 +4253,9 @@ pub fn App() -> Element {
                                                             }
                                                         }
                                                         div { class: "d", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_note\")}" }
+                                                        if sm86_settings.read().super_resolution != crate::core::sm86_fg::Sm86Accel::Off || sm86_settings.read().ray_reconstruction != crate::core::sm86_fg::Sm86Accel::Off {
+                                                            div { class: "d", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_pack_note\")}" }
+                                                        }
                                                     }
                                                     if sm86_injected {
                                                         div { class: "d", "{crate::core::i18n::t_param(&current_lang.read(), \"feature_mfg_sm86_injected_desc\", crate::core::sm86_fg::RELEASE_VERSION)}" }
@@ -4428,7 +4473,8 @@ pub fn App() -> Element {
                                                                         }
                                                                     };
                                                                     if is_sm86 && mfg_choice_val {
-                                                                        match crate::core::sm86_fg::ensure_payload(&mut lines).await {
+                                                                        let wanted_sm86 = crate::core::sm86_fg::settings_for_deploy(Some(&sm86_settings_val), &target_game.dir, &target_game.exe_path);
+                                                                        match crate::core::sm86_fg::ensure_payload_for(&wanted_sm86, &mut lines).await {
                                                                             Ok(payload) => payloads.sm86 = Some(payload),
                                                                             Err(error) => {
                                                                                 lines.push(format!("[ERROR] SM86 payload: {error}"));

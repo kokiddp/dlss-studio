@@ -537,6 +537,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_hud" => Some("إظهار HUD التوقيت داخل اللعبة"),
         "sm86_opt_log" => Some("سجل مفصل"),
         "sm86_opt_note" => Some("يُطبَّق عند النشر. أعد تشغيل اللعبة بعد التغيير."),
+        "sm86_opt_sr" => Some("Super Resolution"),
+        "sm86_opt_rr" => Some("Ray Reconstruction"),
+        "sm86_opt_accel_off" => Some("إيقاف (الافتراضي للعبة)"),
+        "sm86_opt_accel_perf" => Some("الأداء"),
+        "sm86_opt_accel_prec" => Some("الدقة (INT8)"),
+        "sm86_opt_pack_note" => Some("يتطلب Super Resolution / Ray Reconstruction تنزيلاً لمرة واحدة بحجم 145 MB تقريباً (RTX 30/20، تعريف NVIDIA R580 أو أحدث)."),
         _ => None,
     }
 }

@@ -3317,7 +3317,9 @@ async fn deploy_or_restore_payload(
         // Deployment only accepts a cached, verified SM86 payload; fetch it first.
         if is_sm86 {
             let mut lines = Vec::new();
-            if let Err(err) = crate::core::sm86_fg::ensure_payload(&mut lines).await {
+            // Options are not changed here, so fetch whatever the installed INI already enables.
+            let wanted = crate::core::sm86_fg::settings_for_deploy(None, &target_game.dir, &target_game.exe_path);
+            if let Err(err) = crate::core::sm86_fg::ensure_payload_for(&wanted, &mut lines).await {
                 status_banner.set(Some(format!("Installation failed: {}", err)));
                 return false;
             }

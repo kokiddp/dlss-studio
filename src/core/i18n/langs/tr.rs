@@ -536,6 +536,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_hud" => Some("Oyunda zamanlama HUD'ını göster"),
         "sm86_opt_log" => Some("Ayrıntılı günlük"),
         "sm86_opt_note" => Some("Dağıtımda uygulanır. Değişiklikten sonra oyunu yeniden başlatın."),
+        "sm86_opt_sr" => Some("Super Resolution"),
+        "sm86_opt_rr" => Some("Ray Reconstruction"),
+        "sm86_opt_accel_off" => Some("Kapalı (oyun varsayılanı)"),
+        "sm86_opt_accel_perf" => Some("Performans"),
+        "sm86_opt_accel_prec" => Some("Hassasiyet (INT8)"),
+        "sm86_opt_pack_note" => Some("Super Resolution / Ray Reconstruction için yaklaşık 145 MB'lık tek seferlik bir indirme gerekir (RTX 30/20, NVIDIA sürücüsü R580 veya üstü)."),
         _ => None,
     }
 }

@@ -92,6 +92,22 @@ opens:
 - **Timing HUD** (`[Debug] DebugHud=1`, `ToggleOfficialKey=F9`) and **verbose log**
   (`[Logging] Level=2`, writes `dlssg_sm86\logs\dlssg_sm86.log`).
 
+- **Super Resolution** (`[SuperResolution] Mode`) and **Ray Reconstruction**
+  (`[RayReconstruction] Mode`): *Off* (the game keeps its own DLSS), *Performance*
+  (`Auto-PERF` / `Performance`, distilled sparse INT8 kernels, fastest) or
+  *Precision* (`Auto-INT8` / `Mixed`, near-lossless INT8). RTX 30/20 only and they
+  need NVIDIA driver R580 or newer. Upstream reports roughly 10% more real frames
+  for Super Resolution and about 15% for Ray Reconstruction in path-traced titles;
+  rare scenes outside its training set can show small artifacts, in which case switch
+  back to Precision or Off. The SM86 loader redirects the game's DLSS calls to its own
+  bundled runtimes, so the game's `nvngx_dlss.dll` / `nvngx_dlssd.dll` are not modified.
+
+The packs (`dlssg_sm86\sr\`, `dlssg_sm86r\`, about 190 MB) are not in the upstream
+Git tree, only in its release archive. When one of these options is enabled Studio
+downloads that archive once (about 145 MB, SHA-256 pinned), extracts only the needed
+files into the cache and hash-verifies each one. Turning a feature off on the next
+deploy removes its pack from the game folder.
+
 Big Picture does not change them: a deploy from there keeps whatever the game's
 INI already holds. Restart the game after changing options.
 

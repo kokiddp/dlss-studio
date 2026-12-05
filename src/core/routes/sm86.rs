@@ -71,7 +71,8 @@ pub(super) fn deploy_with_framegen(
             return Err("SM86 proxy directory must resolve inside the game directory".into());
         }
         sm86_fg::configure_ini("", opts.mfg_multiplier)?;
-        payloads.sm86.as_ref().ok_or("Verified SM86 payload is missing; download it first")?.verify()?;
+        let wanted = sm86_fg::settings_for_deploy(opts.sm86_settings.as_ref(), &opts.game_dir, &opts.exe_path);
+        payloads.sm86.as_ref().ok_or("Verified SM86 payload is missing; download it first")?.verify_for(&wanted)?;
         sm86_fg::check_proxy_slots(&mod_root, &opts.game_dir, payloads.rtxmfg_dll.as_deref())?;
         previous_ada_addon = check_sm86_addon_conflicts(&opts.game_dir, &mod_root, payloads.renodx_mfgunlock_addon.as_deref())?;
         // User-imported add-ons must not reintroduce a second FG implementation
@@ -217,6 +218,12 @@ fn check_sm86_addon_conflicts(game_dir: &Path, mod_root: &Path, expected: Option
     }
 }
 
+/// Joins an upstream-style `a/b/c` path component by component so journaled
+/// paths use one separator style.
+fn join_rel(root: &Path, rel: &str) -> PathBuf {
+    rel.split('/').fold(root.to_path_buf(), |path, part| path.join(part))
+}
+
 fn deploy_sm86_files(
     opts: &DeployOptions,
     payload: &crate::core::sm86_fg::Sm86Payload,
@@ -251,7 +258,24 @@ fn deploy_sm86_files(
         Err(error) => return Err(error.to_string()),
     }
     for (rel, _) in sm86_fg::RUNTIME_FILES {
-        track_and_copy(manifest, &opts.game_dir, &backup, &payload.directory.join(rel), &mod_root.join(rel), "sm86_runtime", log).map_err(|e| e.to_string())?;
+        track_and_copy(manifest, &opts.game_dir, &backup, &payload.directory.join(rel), &join_rel(mod_root, rel), "sm86_runtime", log).map_err(|e| e.to_string())?;
+    }
+    // Super Resolution / Ray Reconstruction packs: only what the written INI enables.
+    // Preflight already hash-verified the packs for exactly these settings.
+    let effective = sm86_fg::Sm86Settings::from_ini(&text);
+    let needed = sm86_fg::Sm86Payload::pack_files(&effective);
+    for (rel, _) in &needed {
+        track_and_copy(manifest, &opts.game_dir, &backup, &payload.directory.join(rel), &join_rel(mod_root, rel), "sm86_pack", log).map_err(|e| e.to_string())?;
+    }
+    // A feature switched off leaves its previous pack behind (about 100 MB): drop
+    // it when Studio put it there, before the journal is committed.
+    for (rel, _) in sm86_fg::SR_FILES.iter().chain(sm86_fg::RR_FILES.iter()).filter(|f| !needed.contains(f)) {
+        let dest = join_rel(mod_root, rel);
+        let journal_rel = dest.strip_prefix(&opts.game_dir).map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+        if manifest.added.contains(&journal_rel) && dest.is_file() {
+            fs::remove_file(&dest).map_err(|e| e.to_string())?;
+            manifest.added.retain(|r| r != &journal_rel);
+        }
     }
     Ok(())
 }
@@ -275,7 +299,7 @@ fn remove_managed_sm86(game_dir: &Path) -> Result<(), String> {
             let target = parent.join(name).to_string_lossy().to_string();
             if !targets.contains(&target) { targets.push(target); }
         }
-        for (runtime, _) in sm86_fg::RUNTIME_FILES {
+        for (runtime, _) in sm86_fg::RUNTIME_FILES.iter().chain(sm86_fg::SR_FILES.iter()).chain(sm86_fg::RR_FILES.iter()) {
             let target = parent.join(runtime).to_string_lossy().replace('/', std::path::MAIN_SEPARATOR_STR);
             if !targets.contains(&target) { targets.push(target); }
         }
@@ -518,6 +542,53 @@ mod tests {
         for (name, _, _) in sm86_fg::PROXIES { assert!(!bin.join(name).exists()); }
         assert!(!bin.join(sm86_fg::NOTICE_NAME).exists());
         assert!(!bin.join(sm86_fg::RUNTIME_DIR).exists(), "emptied runtime directories are removed");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn sm86_packs_follow_the_options_and_are_removed_when_switched_off() {
+        use crate::core::{framegen::FrameGenBackend, sm86_fg};
+        let root = sm86_test_dir("packs");
+        let game = root.join("game");
+        let bin = game.join("bin");
+        let payload_dir = root.join("payload");
+        fs::create_dir_all(&bin).unwrap();
+        for (name, _, _) in sm86_fg::PROXIES { fs::create_dir_all(&payload_dir).unwrap(); fs::write(payload_dir.join(name), b"p").unwrap(); }
+        fs::write(payload_dir.join(sm86_fg::NOTICE_NAME), b"n").unwrap();
+        for (rel, _) in sm86_fg::RUNTIME_FILES.iter().chain(sm86_fg::SR_FILES.iter()).chain(sm86_fg::RR_FILES.iter()) {
+            fs::create_dir_all(payload_dir.join(rel).parent().unwrap()).unwrap();
+            fs::write(payload_dir.join(rel), b"x").unwrap();
+        }
+        let payload = sm86_fg::Sm86Payload { directory: payload_dir };
+        let mut opts = DeployOptions { game_dir: game.clone(), mfg_multiplier: 3, ..Default::default() };
+        opts.sm86_settings = Some(sm86_fg::Sm86Settings {
+            super_resolution: sm86_fg::Sm86Accel::Performance,
+            ray_reconstruction: sm86_fg::Sm86Accel::Precision,
+            ..Default::default()
+        });
+        let mut manifest = ActiveManifest {
+            frame_gen_backend: Some(FrameGenBackend::DlssgSm86),
+            deployment_in_progress: true,
+            backup_prefix: Some("originals/sm86-packs".into()),
+            ..Default::default()
+        };
+        deploy_sm86_files(&opts, &payload, &bin, None, &mut manifest, &mut Vec::new()).unwrap();
+        for (rel, _) in sm86_fg::SR_FILES.iter().chain(sm86_fg::RR_FILES.iter()) { assert!(bin.join(rel).is_file(), "{rel}"); }
+        let ini = fs::read_to_string(bin.join(sm86_fg::INI_NAME)).unwrap();
+        assert_eq!(get_ini(&ini, "SuperResolution", "Mode"), Some("Auto-PERF".into()));
+        assert_eq!(get_ini(&ini, "RayReconstruction", "Mode"), Some("Mixed".into()));
+
+        // Reinstall with Ray Reconstruction off: its pack goes, Super Resolution stays.
+        opts.sm86_settings = Some(sm86_fg::Sm86Settings { super_resolution: sm86_fg::Sm86Accel::Performance, ..Default::default() });
+        deploy_sm86_files(&opts, &payload, &bin, Some(&ini), &mut manifest, &mut Vec::new()).unwrap();
+        for (rel, _) in sm86_fg::RR_FILES { assert!(!bin.join(rel).exists(), "{rel}"); }
+        for (rel, _) in sm86_fg::SR_FILES { assert!(bin.join(rel).is_file(), "{rel}"); }
+
+        // Every pack and runtime file is journaled so restore and backend switches own it.
+        for (rel, _) in sm86_fg::RUNTIME_FILES.iter().chain(sm86_fg::SR_FILES.iter()) {
+            let journaled = join_rel(Path::new(""), rel).to_string_lossy().to_string();
+            assert!(manifest.added.iter().any(|a| a.ends_with(&journaled)), "{rel} is not journaled: {:?}", manifest.added);
+        }
         fs::remove_dir_all(root).unwrap();
     }
 

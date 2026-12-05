@@ -537,6 +537,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_hud" => Some("在游戏中显示耗时 HUD"),
         "sm86_opt_log" => Some("详细日志"),
         "sm86_opt_note" => Some("部署时生效。更改后请重启游戏。"),
+        "sm86_opt_sr" => Some("Super Resolution"),
+        "sm86_opt_rr" => Some("Ray Reconstruction"),
+        "sm86_opt_accel_off" => Some("关闭（游戏默认）"),
+        "sm86_opt_accel_perf" => Some("性能"),
+        "sm86_opt_accel_prec" => Some("精度 (INT8)"),
+        "sm86_opt_pack_note" => Some("Super Resolution / Ray Reconstruction 需要一次性下载约 145 MB（RTX 30/20，NVIDIA 驱动 R580 或更高）。"),
         _ => None,
     }
 }

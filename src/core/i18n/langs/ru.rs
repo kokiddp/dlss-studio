@@ -537,6 +537,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_hud" => Some("Показывать HUD времени в игре"),
         "sm86_opt_log" => Some("Подробный журнал"),
         "sm86_opt_note" => Some("Применяется при установке. После изменения перезапустите игру."),
+        "sm86_opt_sr" => Some("Super Resolution"),
+        "sm86_opt_rr" => Some("Ray Reconstruction"),
+        "sm86_opt_accel_off" => Some("Выкл. (по умолчанию в игре)"),
+        "sm86_opt_accel_perf" => Some("Производительность"),
+        "sm86_opt_accel_prec" => Some("Точность (INT8)"),
+        "sm86_opt_pack_note" => Some("Для Super Resolution / Ray Reconstruction требуется однократная загрузка около 145 MB (RTX 30/20, драйвер NVIDIA R580 или новее)."),
         _ => None,
     }
 }

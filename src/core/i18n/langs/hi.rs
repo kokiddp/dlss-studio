@@ -537,6 +537,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_hud" => Some("गेम में टाइमिंग HUD दिखाएँ"),
         "sm86_opt_log" => Some("विस्तृत लॉग"),
         "sm86_opt_note" => Some("डिप्लॉय पर लागू होता है। बदलने के बाद गेम पुनः आरंभ करें."),
+        "sm86_opt_sr" => Some("Super Resolution"),
+        "sm86_opt_rr" => Some("Ray Reconstruction"),
+        "sm86_opt_accel_off" => Some("बंद (गेम का डिफ़ॉल्ट)"),
+        "sm86_opt_accel_perf" => Some("प्रदर्शन"),
+        "sm86_opt_accel_prec" => Some("सटीकता (INT8)"),
+        "sm86_opt_pack_note" => Some("Super Resolution / Ray Reconstruction के लिए लगभग 145 MB का एक बार डाउनलोड आवश्यक है (RTX 30/20, NVIDIA ड्राइवर R580 या नया)."),
         _ => None,
     }
 }

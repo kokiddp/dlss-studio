@@ -536,6 +536,12 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_hud" => Some("Timing-HUD im Spiel anzeigen"),
         "sm86_opt_log" => Some("Ausführliches Protokoll"),
         "sm86_opt_note" => Some("Wird beim Deploy angewendet. Spiel nach der Änderung neu starten."),
+        "sm86_opt_sr" => Some("Super Resolution"),
+        "sm86_opt_rr" => Some("Ray Reconstruction"),
+        "sm86_opt_accel_off" => Some("Aus (Spielstandard)"),
+        "sm86_opt_accel_perf" => Some("Leistung"),
+        "sm86_opt_accel_prec" => Some("Präzision (INT8)"),
+        "sm86_opt_pack_note" => Some("Super Resolution / Ray Reconstruction benötigen einmalig einen Download von etwa 145 MB (RTX 30/20, NVIDIA-Treiber R580 oder neuer)."),
         _ => None,
     }
 }
