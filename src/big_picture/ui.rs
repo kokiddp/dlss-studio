@@ -3300,6 +3300,20 @@ async fn deploy_or_restore_payload(
             nr_style_enabled: opts.nr_style_enabled,
         };
 
+        // Every route needs the Neural Rendering runtime; fetch it first when missing.
+        if !crate::core::addons::is_dlssnr_cached() {
+            let mut banner = *status_banner;
+            let message = crate::core::i18n::t(&lang, "modal_streamline_downloading").to_string();
+            banner.set(Some(message.clone()));
+            let result = crate::core::addons::ensure_neural_rendering_runtime(|progress| {
+                banner.set(Some(format!("{message} {:.0}%", progress.percentage)));
+            }).await;
+            if let Err(err) = result {
+                status_banner.set(Some(crate::core::i18n::t_param(&lang, "bp_status_install_error", &err)));
+                return false;
+            }
+        }
+
         // Deployment only accepts a cached, verified SM86 payload; fetch it first.
         if is_sm86 {
             let mut lines = Vec::new();

@@ -337,7 +337,7 @@ pub fn App() -> Element {
         }
     });
     let mut trigger_component_download = use_signal(|| 0usize);
-    let streamline_missing_at_start = !crate::core::addons::is_streamline_cached();
+    let streamline_missing_at_start = !crate::core::addons::is_streamline_complete();
     let mut show_streamline_guidance_modal = use_signal(move || streamline_missing_at_start);
     let mut streamline_modal_downloading = use_signal(|| false);
     let mut streamline_modal_progress = use_signal(|| 0.0f32);
@@ -4345,10 +4345,6 @@ pub fn App() -> Element {
                                                                 if *is_busy.read() {
                                                                     return;
                                                                 }
-                                                                if !crate::core::addons::is_dlssnr_cached() {
-                                                                    show_streamline_guidance_modal.set(true);
-                                                                    return;
-                                                                }
                                                                 is_busy.set(true);
 
                                                                 let target_game = target_game.clone();
@@ -4357,6 +4353,30 @@ pub fn App() -> Element {
                                                                 let cur_eff_route = cur_eff_route.clone();
 
                                                                 dioxus::prelude::spawn(async move {
+                                                                    // The Neural Rendering runtime is needed by every route:
+                                                                    // download it now instead of asking the user to do it.
+                                                                    if !crate::core::addons::is_dlssnr_cached() {
+                                                                        show_streamline_guidance_modal.set(true);
+                                                                        streamline_modal_downloading.set(true);
+                                                                        streamline_modal_progress.set(0.0);
+                                                                        streamline_modal_msg.set(crate::core::i18n::t(&current_lang.read(), "modal_streamline_downloading").to_string());
+                                                                        let fetched = crate::core::addons::ensure_neural_rendering_runtime(|prog| {
+                                                                            streamline_modal_progress.set(prog.percentage);
+                                                                            if !prog.message.is_empty() {
+                                                                                streamline_modal_msg.set(prog.message.clone());
+                                                                            }
+                                                                        }).await;
+                                                                        streamline_modal_downloading.set(false);
+                                                                        match fetched {
+                                                                            Ok(()) => show_streamline_guidance_modal.set(false),
+                                                                            Err(e) => {
+                                                                                // Leave the modal open: it shows the error and the manual option.
+                                                                                streamline_modal_msg.set(format!("Error: {}", e));
+                                                                                is_busy.set(false);
+                                                                                return;
+                                                                            }
+                                                                        }
+                                                                    }
                                                                     let mut lines = Vec::new();
                                                                     lines.push(format!("@{{log_deploy_start|{}}}", target_game.name));
                                                                     job_lines.set(lines.clone());

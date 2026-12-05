@@ -77,6 +77,7 @@ pub use catalog::{
 };
 
 pub use installer::{
+    ensure_neural_rendering_runtime,
     ensure_all_mandatory_components_with_progress, ensure_dgvoodoo_components,
     ensure_dlss5_d3d12_fix_addon, ensure_feeder_components, ensure_mfg_v09_addon,
     ensure_mandatory_components_cached_with_progress, extract_reshade_from_setup,

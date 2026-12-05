@@ -291,6 +291,27 @@ pub fn clean_all_stale_addon_caches(comp_root: &Path) {
     clean_stale_addon_cache(comp_root, AddonId::DlssMipFix, Some(&comp_root.join("dlss-mip-fix")));
 }
 
+/// Makes sure the Neural Rendering runtime (`nvngx_dlssnr.dll`) is cached, downloading
+/// the Streamline + DLSS-NR bundle from the CDN when it is missing. Every deployment
+/// route needs it, so callers run this before deploying instead of sending the user
+/// to a manual download.
+pub async fn ensure_neural_rendering_runtime<F>(progress_fn: F) -> Result<(), String>
+where
+    F: FnMut(DownloadProgress),
+{
+    if super::cache::is_dlssnr_cached() {
+        return Ok(());
+    }
+    // `force` re-fetches the bundle even when the base Streamline DLLs are
+    // already cached without the Neural Rendering runtime.
+    install_or_update_addon(AddonId::Streamline, true, progress_fn).await?;
+    if super::cache::is_dlssnr_cached() {
+        Ok(())
+    } else {
+        Err("The downloaded Streamline bundle does not contain nvngx_dlssnr.dll".to_string())
+    }
+}
+
 /// Downloads, installs, or updates a single core add-on package
 pub async fn install_or_update_addon<F>(
     id: AddonId,
