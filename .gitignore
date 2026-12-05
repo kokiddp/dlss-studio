@@ -3,3 +3,8 @@
 /dist
 /payload
 *.exe
+target/
+crates/**/target/
+*.profraw
+/external_assets/
+.wrangler/

@@ -4,7 +4,7 @@ use std::path::Path;
 
 use crate::core::{
     gpu::{GpuInfo, NvidiaArch},
-    install_routes::InstallRoute,
+    routes::InstallRoute,
     scan::{GameEntry, UPSCALER_DLLS_DX12},
 };
 
@@ -84,7 +84,7 @@ pub fn framegen_capability(
         };
     }
     if gpu.nvidia_arch() == NvidiaArch::Ada
-        && crate::core::install_routes::is_frame_generation_supported(game)
+        && crate::core::routes::is_frame_generation_supported(game)
     {
         return FrameGenCapability {
             backend: if route == InstallRoute::OptiScaler {

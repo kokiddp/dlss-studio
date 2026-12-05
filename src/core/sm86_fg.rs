@@ -1,6 +1,6 @@
 //! External, pinned dlssg_for_sm86 payload. No upstream code or binaries are
 //! linked into Studio. Hashes cover the signed 310.9 DLLs at RELEASE_COMMIT.
-use crate::core::{downloader, journal, optiscaler::set_ini};
+use crate::core::{downloader, ini::set_ini, journal};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -70,7 +70,7 @@ fn verify_hash(path: &Path, expected: &str) -> Result<(), String> {
 }
 
 pub fn cache_directory() -> PathBuf {
-    downloader::get_components_root().join(format!("dlssg-sm86-{RELEASE_VERSION}-{RELEASE_COMMIT}"))
+    crate::core::addons::cache::get_components_root().join(format!("dlssg-sm86-{RELEASE_VERSION}-{RELEASE_COMMIT}"))
 }
 
 pub fn find_payload() -> Option<Sm86Payload> {
@@ -168,7 +168,7 @@ fn is_proxy_hash(installed_name: &str, hash: &str) -> bool {
 
 pub fn installed_multiplier(mod_root: &Path) -> Option<u32> {
     let text = fs::read_to_string(mod_root.join(INI_NAME)).ok()?;
-    let generated = crate::core::optiscaler::get_ini(&text, "FrameGeneration", "MaxGeneratedFrames")?
+    let generated = crate::core::ini::get_ini(&text, "FrameGeneration", "MaxGeneratedFrames")?
         .parse::<u32>().ok()?;
     (1..=5).contains(&generated).then_some(generated.saturating_add(1))
 }
@@ -227,7 +227,7 @@ pub(crate) fn matches_payload(path: &Path, expected: Option<&Path>) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::optiscaler::get_ini;
+    use crate::core::ini::get_ini;
 
     #[test]
     fn multiplier_ceiling_and_unrelated_settings() {

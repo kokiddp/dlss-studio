@@ -16,21 +16,34 @@ flowchart TB
         Overlay["src/core/overlay_bridge.rs<br/>(In-Game RenoDX Companion Sync)"]
     end
 
-    subgraph OS["OS & Win32 Integration Layer"]
-        Tray["src/core/tray.rs<br/>(Native Win32 Shell Tray & Menu)"]
-        SingleInst["src/core/single_instance.rs<br/>(Named Mutex & IPC Wakeup)"]
-        Guards["src/core/install_guards.rs<br/>(Toolhelp32 Process Locking)"]
+    subgraph OS["OS & Win32 Integration Layer (src/core/platform/)"]
+        Tray["src/core/platform/tray.rs<br/>(Native Win32 Shell Tray & Menu)"]
+        Display["src/core/platform/display.rs<br/>(Monitor & Display Topology)"]
+        Gpu["src/core/platform/gpu.rs<br/>(DXGI & Vulkan GPU Enumerator)"]
+        Guards["src/core/platform/process.rs<br/>(Toolhelp32 Process Locking)"]
+        VulkanLayer["src/core/platform/vulkan.rs<br/>(Vulkan Implicit Layer Manager)"]
+    end
+
+    subgraph Utils["Common Utilities (src/core/utils/)"]
+        Ini["src/core/utils/ini.rs<br/>(Robust Case-Insensitive INI Engine)"]
+        PE["src/core/utils/pe.rs<br/>(pelite PE Inspection & LAA Patching)"]
+        Logger["src/core/utils/logger.rs<br/>(Rolling Disk Logger & Telemetry)"]
+        SingleInst["src/core/utils/single_instance.rs<br/>(Named Mutex & IPC Wakeup)"]
     end
 
     subgraph Engine["Core Orchestration & Analysis Engine"]
-        State["src/core/state.rs<br/>(library.json State, Custom Names, Recents)"]
-        Scan["src/core/scan.rs<br/>(Steam, Epic, GOG, Xbox Multi-threaded Scanners)"]
-        PE["src/core/pe.rs<br/>(pelite Header, API, Bitness & Version Parsing)"]
-        Routes["src/core/install_routes.rs<br/>(Compatibility Matrix & Gating)"]
-        Downloader["src/core/downloader.rs<br/>(Payload Fetcher, SHA-256 Verifier)"]
-        VulkanLayer["src/core/vulkan_layer.rs<br/>(Vulkan Implicit Layer Manager)"]
-        Journal["src/core/journal.rs<br/>(Atomic Rollback & Manifest Journaling)"]
-        Deployer["src/core/optiscaler.rs<br/>(Hook Placement, INI Config, Route Cleaning)"]
+        State["src/core/state/<br/>(library.json State, Custom Names, Recents)"]
+        Scan["src/core/scan/<br/>(Steam, Epic, GOG, Xbox Multi-threaded Scanners)"]
+        Routes["src/core/routes/<br/>(Route Factory & Modular Routes)"]
+        Advisories["src/core/advisories/<br/>(Compatibility Matrix & Gating)"]
+        Addons["src/core/addons/<br/>(Catalog Registry, Cache Discovery, Installation)"]
+        Downloader["src/core/downloader/<br/>(Generic Streaming Fetcher & Zip Extractor)"]
+        Journal["src/core/journal/<br/>(Atomic Rollbacks, Manifests, History & Cleanup)"]
+        I18n["src/core/i18n/<br/>(Modular Multi-Language Dictionary Engine)"]
+        PayloadsEngine["src/core/payloads/<br/>(Candidate Discovery, Scoring & Bundles)"]
+        SteamArt["src/core/steamart/<br/>(Query, Image Opt, Cleanup, Resolver)"]
+        Vibepollo["src/core/vibepollo/<br/>(Service Detection, apps.json & Cover Art)"]
+        Compatibility["src/core/compatibility/<br/>(Mod Root & Environment Traversal)"]
     end
 
     subgraph Storage["Filesystem & Mod Target Trees"]
@@ -42,17 +55,18 @@ flowchart TB
 
     App --> State
     App --> Scan
-    App --> Deployer
     App --> Routes
+    App --> Addons
     App --> Overlay
 
     Scan --> PE
-    Deployer --> Guards
-    Deployer --> VulkanLayer
-    Deployer --> Journal
-    Deployer --> Downloader
+    Routes --> Guards
+    Routes --> VulkanLayer
+    Routes --> Journal
+    Routes --> Addons
+    Addons --> Downloader
 
-    Deployer --> GameTarget
+    Routes --> GameTarget
     Journal --> BackupPool
     Downloader --> Payloads
     State --> AppData
@@ -126,9 +140,9 @@ DLSS Studio packages essential components locally and dynamically retrieves upda
 sequenceDiagram
     autonumber
     participant UI as Dioxus UI
-    participant Deploy as optiscaler.rs / deploy_*
+    participant Deploy as routes::deploy_*
     participant Bundle as PayloadBundle::from_system()
-    participant DL as downloader.rs
+    participant DL as downloader::client
     participant CDN as Verified Upstream (GitHub / NVIDIA / RenoDX)
     participant FS as Local Filesystem Cache
 
@@ -157,12 +171,12 @@ sequenceDiagram
 | Component | Target Location | SHA-256 Verification | Purpose |
 | :--- | :--- | :--- | :--- |
 | **ReShade 6.8.0** | `dxgi.dll` / `opengl32.dll` / `ReShade64.dll` | Verified runtime hash | Base presentation and addon hook injection engine. |
-| **RenoDX v4.7 Integrated Engine** | `renodx-dlss5.addon64` | `c8bc90064d7fa3d0...` | In-process D3D12 NGX vtable detouring & Neural Reconstruction bridge. |
+| **RenoDX Integrated Engine** | `renodx-dlss.addon64` | Verified runtime hash | In-process D3D12 NGX vtable detouring & Neural Reconstruction bridge. |
 | **4x MFG Unlock Addon** | `renodx-mfgunlock.addon64` | `64184bb370f223c3...` | Intercepts Streamline Frame Generation contracts to unlock up to 4x multiplier. |
 | **Universal RTXMFG v1.3.2** | `version.dll` | Verified standalone hash | Standalone proxy hook for vendor-agnostic 4x Frame Generation. |
 | **DLSS 5 Feeder Stack** | `dlss5-feed.addon64`, `DLSS5_Feed.fx`, `vort_Motion.fx` | Verified bundle hash | Captures color and motion vectors in non-DX12 / non-Streamline titles. |
 | **OptiScaler 0.7.7** | `OptiScaler.dll`, `OptiScaler.ini`, `OptiScaler/` | Verified archive hash | Open-source multi-vendor DLSS replacement and Pre-SR sharpening pipeline. |
-| **Streamline 2.14.1 Stack** | `sl.interposer.dll`, `sl.common.dll`, `sl.dlss_g.dll`, `sl.reflex.dll`, `sl.pcl.dll` | Verified release stack | Canonical runtime stack to eliminate driver OTA ABI mismatch crashes (`0xC0000005`). |
+| **Streamline 2.14.1 Stack** | `sl.interposer.dll`, `sl.common.dll`, `sl.dlss_g.dll`, `sl.reflex.dll` | Verified release stack | Canonical runtime stack to eliminate driver OTA ABI mismatch crashes (`0xC0000005`). |
 | **NVIDIA DLSS-NR 310.8.0** | `nvngx_dlssnr.dll`, `nvngx.dll_dlssnr.dll` | Verified driver snippet | Official signed NVIDIA Neural Reconstruction and Ray Reconstruction runtime. |
 
 ---
@@ -232,7 +246,7 @@ On Vulkan titles (e.g., *Baldur's Gate 3* `bg3.exe`), Windows does not load DLLs
 4. When switching away from Feeder to OptiScaler or restoring originals, the layer is dynamically unregistered so the Vulkan loader never loads ReShade into non-Feeder games.
 
 ### C. RenoDX D3D12 NGX Detouring
-In native DirectX 12 titles, `renodx-dlss5.addon64` hooks directly into the NVIDIA NGX vtable:
+In native DirectX 12 titles, `renodx-dlss.addon64` hooks directly into the NVIDIA NGX vtable:
 ```text
 NVSDK_NGX_D3D12_CreateFeature   -> Hooked to RenoDX pre-processor
 NVSDK_NGX_D3D12_EvaluateFeature -> Hooked to RenoDX inline Neural Reconstruction pipeline

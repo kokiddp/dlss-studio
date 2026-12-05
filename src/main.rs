@@ -59,7 +59,7 @@ fn main() {
         let game_dir = std::path::PathBuf::from(&args[2]);
         let exe_path = std::path::PathBuf::from(&args[3]);
         let passes = args.get(4).and_then(|p| p.parse::<u32>().ok()).unwrap_or(1);
-        let opts = core::optiscaler::DeployOptions {
+        let opts = core::routes::DeployOptions {
             frame_gen_backend: None,
             frame_gen_gpu: None,
             game_name: Some("Target Game".to_string()),
@@ -73,7 +73,7 @@ fn main() {
             nr_style: 0,
             nr_style_enabled: false,
         };
-        match core::optiscaler::deploy_optiscaler(&opts) {
+        match core::routes::optiscaler::deploy_optiscaler(&opts) {
             Ok(res) => {
                 for line in res.log_lines {
                     println!("{}", line);
@@ -111,6 +111,7 @@ fn main() {
     }
 
     let start_in_bp = big_picture::launch_args_request_big_picture(&args);
+    big_picture::set_started_in_big_picture(start_in_bp);
 
     // Single instance check: only ever allow one running instance
     let _instance_guard = match core::single_instance::acquire_single_instance(start_in_bp) {
@@ -119,10 +120,17 @@ fn main() {
             core::logger::info(
                 "app",
                 &format!(
-                    "Another instance of DLSS 5 Studio is already running. Signaled existing instance (big_picture: {}) and exiting.",
+                    "Another instance of DLSS 5 Studio is already running. Signaled existing instance (big_picture: {}).",
                     start_in_bp
                 ),
             );
+            if start_in_bp {
+                core::logger::info(
+                    "app",
+                    "Secondary instance holding stream session lifecycle until Big Picture exits...",
+                );
+                core::vibepollo::wait_for_stream_session_exit(u32::MAX);
+            }
             return;
         }
     };
@@ -173,7 +181,7 @@ fn main() {
             let capability = core::framegen::framegen_capability(
                 &game,
                 &frame_gen_gpu,
-                core::install_routes::InstallRoute::OptiScaler,
+                core::routes::InstallRoute::OptiScaler,
             );
             if capability.backend == core::framegen::FrameGenBackend::None {
                 eprintln!(
@@ -184,7 +192,7 @@ fn main() {
                 );
                 return;
             }
-            let opts = core::optiscaler::DeployOptions {
+            let opts = core::routes::DeployOptions {
                 frame_gen_backend: Some(capability.backend),
                 frame_gen_gpu: Some(frame_gen_gpu),
                 game_name: Some(game.name.clone()),
@@ -211,7 +219,7 @@ fn main() {
                 }
                 for line in lines { println!("{line}"); }
             }
-            match core::optiscaler::deploy_optiscaler(&opts) {
+            match core::routes::optiscaler::deploy_optiscaler(&opts) {
                 Ok(res) => {
                     for line in res.log_lines {
                         println!("{}", line);
