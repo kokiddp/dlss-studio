@@ -179,6 +179,13 @@ pub fn clean_untracked_mods_with_exe(game_dir: &Path, exe_path: Option<&Path>) -
     for dir in unique_dirs {
         let has_sm86 = crate::core::sm86_fg::PROXIES.iter()
             .any(|p| crate::core::pe::is_dlssg_sm86_proxy(&dir.join(p.0)));
+        if has_sm86 {
+            // Runtime folder beside the proxy (backend, kernels, packs, logs).
+            let runtime = dir.join(crate::core::sm86_fg::RUNTIME_DIR);
+            if runtime.is_dir() && fs::remove_dir_all(&runtime).is_ok() {
+                removed.push(format!("{}/", crate::core::sm86_fg::RUNTIME_DIR));
+            }
+        }
         if let Ok(entries) = fs::read_dir(&dir) {
             for entry in entries.filter_map(|e| e.ok()) {
                 let path = entry.path();

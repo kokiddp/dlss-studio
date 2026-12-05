@@ -115,9 +115,7 @@ pub(super) fn deploy_with_framegen(
         manifest.frame_gen_backend = Some(backend);
         if sm86 {
             let payload = payloads.sm86.as_ref().ok_or("SM86 payload disappeared")?;
-            if let Err(error) = deploy_sm86_files(opts, payload, &mod_root, previous_ini.as_deref(), &mut manifest, &mut result.log_lines) {
-                return Err(error);
-            }
+            deploy_sm86_files(opts, payload, &mod_root, previous_ini.as_deref(), &mut manifest, &mut result.log_lines)?;
             result.log_lines.push(format!("[SM86] Enabled {}x ceiling; select DLSS Frame Generation in the game. Actual multiplier is game-dependent.", opts.mfg_multiplier));
         }
         manifest.deployment_in_progress = false;
@@ -196,8 +194,13 @@ fn check_cleanup_directory_ownership(game_dir: &Path, mod_root: &Path) -> Result
             // The SM86 runtime writes its own logs under dlssg_sm86\logs once the game
             // has run; they are runtime output, not user files, and are never deleted
             // by renderer cleanup.
-            let components = entry.path().components().map(|c| c.as_os_str().to_string_lossy().to_ascii_lowercase()).collect::<Vec<_>>();
-            if components.iter().any(|c| c == crate::core::sm86_fg::RUNTIME_DIR) && components.iter().any(|c| c == "logs") { continue; }
+            // Scoped to the game folder: a parent such as D:\logs\... must not match.
+            if let Ok(relative) = entry.path().strip_prefix(game_dir) {
+                let parts = relative.components().map(|c| c.as_os_str().to_string_lossy().to_ascii_lowercase()).collect::<Vec<_>>();
+                if let Some(at) = parts.iter().position(|c| c == crate::core::sm86_fg::RUNTIME_DIR) {
+                    if parts.get(at + 1).map(|c| c == "logs").unwrap_or(false) { continue; }
+                }
+            }
             let owned = manifest.as_ref().map(|m| {
                 m.added.iter().any(|rel| game_dir.join(rel) == entry.path())
                     || m.replaced.iter().any(|item| game_dir.join(&item.rel) == entry.path())
@@ -309,17 +312,21 @@ fn remove_managed_sm86(game_dir: &Path) -> Result<(), String> {
             if !targets.contains(&target) { targets.push(target); }
         }
     }
-    for rel in &targets {
+    // Journal entries may mix `/` and `\` and differ in case; compare normalised.
+    let norm = |s: &str| s.replace('/', "\\").to_ascii_lowercase();
+    let wanted = targets.iter().map(|t| norm(t)).collect::<std::collections::HashSet<_>>();
+    let added_now = manifest.added.clone();
+    for rel in added_now.iter().filter(|r| wanted.contains(&norm(r))) {
         let path = game_dir.join(rel);
-        if manifest.added.contains(rel) && path.is_file() {
-            fs::remove_file(&path).map_err(|e| e.to_string())?;
-        }
-        if manifest.replaced.iter().any(|r| &r.rel == rel) {
-            let original = crate::core::journal::backup_dir(game_dir).join(manifest.backup_prefix.as_deref().unwrap_or("")).join(rel);
-            fs::copy(original, &path).map_err(|e| e.to_string())?;
-        }
+        if path.is_file() { fs::remove_file(&path).map_err(|e| e.to_string())?; }
     }
-    manifest.added.retain(|rel| !targets.contains(rel));
+    for item in manifest.replaced.iter().filter(|r| wanted.contains(&norm(&r.rel))) {
+        let path = game_dir.join(&item.rel);
+        let original = crate::core::journal::restore::find_backup_file(&crate::core::journal::backup_dir(game_dir), manifest.backup_prefix.as_deref(), &item.rel);
+        if !original.is_file() { return Err(format!("Original backup for {} not found", item.rel)); }
+        fs::copy(original, &path).map_err(|e| e.to_string())?;
+    }
+    manifest.added.retain(|rel| !wanted.contains(&norm(rel)));
     // Remove the runtime directories this install created, deepest first. A
     // directory that still holds anything else (logs, user files) is kept.
     let mut dirs = manifest.added_dirs.iter()
@@ -800,7 +807,7 @@ mod tests {
         DeployOptions {
             game_dir: game.to_path_buf(), exe_path: game.join("SrOnlyGame.exe"), api: "DirectX 12".into(),
             mfg_multiplier: 4, frame_gen_backend: Some(crate::core::framegen::FrameGenBackend::DlssgSm86),
-            frame_gen_gpu: Some(crate::core::gpu::GpuInfo { name: "NVIDIA GeForce RTX 3080".into(), vendor_id: 0x10de, device_id: 0, dedicated_video_memory: 0, is_rtx_40: false }),
+            frame_gen_gpu: Some(crate::core::gpu::GpuInfo { name: "NVIDIA GeForce RTX 3080".into(), vendor_id: 0x10de, device_id: 0, dedicated_video_memory: 0, is_rtx_40: false, driver_version: None }),
             ..Default::default()
         }
     }
@@ -913,7 +920,7 @@ mod tests {
             game_name: Some("Synthetic SM86 integration test".into()),
             game_dir: game.clone(), exe_path: exe, api: "DirectX 12".into(),
             mfg_multiplier: 4, frame_gen_backend: Some(FrameGenBackend::DlssgSm86),
-            frame_gen_gpu: Some(GpuInfo { name: "NVIDIA GeForce RTX 3080".into(), vendor_id: 0x10de, device_id: 0, dedicated_video_memory: 0, is_rtx_40: false }),
+            frame_gen_gpu: Some(GpuInfo { name: "NVIDIA GeForce RTX 3080".into(), vendor_id: 0x10de, device_id: 0, dedicated_video_memory: 0, is_rtx_40: false, driver_version: None }),
             ..Default::default()
         };
         // Preflight must leave the game unchanged when a slot has a foreign owner.

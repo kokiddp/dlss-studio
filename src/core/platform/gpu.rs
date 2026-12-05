@@ -1,4 +1,5 @@
-﻿use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
+use windows::core::Interface;
+use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct GpuInfo {
@@ -7,6 +8,18 @@ pub struct GpuInfo {
     pub device_id: u32,
     pub dedicated_video_memory: usize,
     pub is_rtx_40: bool,
+    /// NVIDIA driver version as `major*100 + minor` style number, e.g. 58180 for
+    /// 581.80. `None` when it cannot be read or the adapter is not NVIDIA.
+    pub driver_version: Option<u32>,
+}
+
+/// Converts the DXGI user-mode-driver version (`a.b.c.d` packed in an i64) to the
+/// NVIDIA marketing number: `32.0.15.8180` is driver 581.80, returned as 58180.
+pub fn parse_nvidia_umd_version(packed: i64) -> Option<u32> {
+    let c = ((packed >> 16) & 0xFFFF) as u32;
+    let d = (packed & 0xFFFF) as u32;
+    if c < 10 { return None; }
+    Some((c % 10) * 10000 + d)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,6 +80,9 @@ pub fn detect_gpus() -> Vec<GpuInfo> {
                             device_id: desc.DeviceId,
                             dedicated_video_memory: desc.DedicatedVideoMemory,
                             is_rtx_40,
+                            driver_version: if desc.VendorId == 0x10de {
+                                adapter.CheckInterfaceSupport(&windows::Win32::Graphics::Dxgi::IDXGIDevice::IID).ok().and_then(parse_nvidia_umd_version)
+                            } else { None },
                         });
                     }
                 }
@@ -85,6 +101,15 @@ pub fn is_ada_lovelace(name: &str, vendor_id: u32, device_id: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_nvidia_umd_version() {
+        // 32.0.15.8180 -> driver 581.80
+        let packed = (32i64 << 48) | (15i64 << 16) | 8180;
+        assert_eq!(parse_nvidia_umd_version(packed), Some(58180));
+        assert_eq!(parse_nvidia_umd_version((32i64 << 48) | (15i64 << 16) | 7979), Some(57979));
+        assert_eq!(parse_nvidia_umd_version(0), None);
+    }
 
     #[test]
     fn classifies_geforce_but_not_workstation_or_other_vendor() {

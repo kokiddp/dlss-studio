@@ -1,4 +1,4 @@
-﻿use std::fs;
+use std::fs;
 use std::io::Read;
 use std::path::Path;
 use sha2::{Digest, Sha256};
@@ -125,6 +125,13 @@ where
         .flush()
         .map_err(|e| format!("Failed to flush {}: {}", part_path.display(), e))?;
     drop(out_file);
+
+    if let Some(total) = total_size {
+        if downloaded != total {
+            let _ = fs::remove_file(&part_path);
+            return Err(format!("Incomplete download of {}: got {} of {} bytes", url, downloaded, total));
+        }
+    }
 
     // Final 100% emission
     progress_fn(DownloadProgress {

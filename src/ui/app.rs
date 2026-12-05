@@ -261,6 +261,7 @@ pub fn App() -> Element {
             device_id: 0,
             dedicated_video_memory: 0,
             is_rtx_40: false,
+            driver_version: None,
         }]
     });
     let mut games = use_signal(move || init_cached_games);
@@ -633,6 +634,7 @@ pub fn App() -> Element {
         device_id: 0,
         dedicated_video_memory: 0,
         is_rtx_40: false,
+        driver_version: None,
     });
 
     let selected_game = sheet_game_idx.read().and_then(|idx| games.read().get(idx).cloned());
@@ -657,7 +659,7 @@ pub fn App() -> Element {
                             mfg_multiplier.set(mult);
                             mfg_choice.set(g.mfg_unlock_installed);
                             nr_style_preset.set(g.nr_style);
-                            nr_style_choice.set(g.nr_style_enabled);
+                            nr_style_choice.set(g.nr_style_enabled || g.nr_style > 0);
 
                             if g.installed_route.as_deref() == Some("optiscaler") || (g.optiscaler_installed && g.installed_route.is_none()) {
                                 backend_choice.set("optiscaler".to_string());
@@ -688,12 +690,11 @@ pub fn App() -> Element {
                         }
 
                         nr_style_preset.set(g.nr_style);
-                        nr_style_choice.set(g.nr_style > 0);
                         let sm86_ceiling = crate::core::journal::read_manifest(&g.dir)
                             .filter(|m| m.frame_gen_backend == Some(crate::core::framegen::FrameGenBackend::DlssgSm86))
                             .map(|_| crate::core::compatibility::deployment_mod_root(&g.dir, &g.exe_path))
                             .and_then(|root| crate::core::sm86_fg::installed_multiplier(&root));
-                        mfg_multiplier.set(sm86_ceiling.unwrap_or(4));
+                        if let Some(c) = sm86_ceiling { mfg_multiplier.set(c); }
                         let installed_sm86 = crate::core::journal::read_manifest(&g.dir)
                             .filter(|m| m.frame_gen_backend == Some(crate::core::framegen::FrameGenBackend::DlssgSm86))
                             .map(|_| crate::core::compatibility::deployment_mod_root(&g.dir, &g.exe_path))
@@ -3639,8 +3640,9 @@ pub fn App() -> Element {
 
                         let show_pre_sr = effective_backend == "optiscaler";
                         let nr_desc_key = if show_pre_sr { "feature_presr_desc" } else { "feature_nr_style_desc" };
+                        let nr_title_key = if show_pre_sr { "feature_nr_title" } else { "feature_nr_style_title" };
+                        let nr_tag_key = if show_pre_sr { "feature_presr_tag" } else { "feature_nr_style_tag" };
                         let nr_on = if show_pre_sr { *opti_pre_sr.read() } else { *nr_style_choice.read() };
-                        let _show_nr_style = effective_backend == "reshade" || (effective_backend == "optiscaler" && *opti_pre_sr.read());
                         let feeder_label = if is_dx11 {
                             crate::core::i18n::t(&current_lang.read(), "feeder_label_dx11")
                         } else if is_vulkan {
@@ -4063,8 +4065,8 @@ pub fn App() -> Element {
                                                             r#for: "chkNeuralRendering",
                                                             class: "t-left",
                                                             style: "cursor: pointer;",
-                                                            span { "{crate::core::i18n::t(&current_lang.read(), \"feature_nr_title\")}" }
-                                                            span { class: "tag accent", "{crate::core::i18n::t(&current_lang.read(), \"feature_presr_tag\")}" }
+                                                            span { "{crate::core::i18n::t(&current_lang.read(), nr_title_key)}" }
+                                                            span { class: "tag accent", "{crate::core::i18n::t(&current_lang.read(), nr_tag_key)}" }
                                                         }
                                                         div { class: "passes-ctrl", style: "flex-wrap: wrap; gap: 8px 14px;",
                                                             if show_pre_sr {
@@ -4174,16 +4176,18 @@ pub fn App() -> Element {
                                                             span { "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_sr\")}" }
                                                             select {
                                                                 class: "passes-select",
-                                                                disabled: !*mfg_choice.read(),
+                                                                disabled: !*mfg_choice.read() || sm86_injected,
                                                                 value: match sm86_settings.read().super_resolution {
                                                                     crate::core::sm86_fg::Sm86Accel::Off => "off",
                                                                     crate::core::sm86_fg::Sm86Accel::Performance => "performance",
                                                                     crate::core::sm86_fg::Sm86Accel::Precision => "precision",
+                                                                    crate::core::sm86_fg::Sm86Accel::Custom => "custom",
                                                                 },
                                                                 onchange: move |e| {
                                                                     let accel = match e.value().as_str() {
                                                                         "performance" => crate::core::sm86_fg::Sm86Accel::Performance,
                                                                         "precision" => crate::core::sm86_fg::Sm86Accel::Precision,
+                                                                        "custom" => crate::core::sm86_fg::Sm86Accel::Custom,
                                                                         _ => crate::core::sm86_fg::Sm86Accel::Off,
                                                                     };
                                                                     sm86_settings.with_mut(|s| s.super_resolution = accel);
@@ -4191,20 +4195,23 @@ pub fn App() -> Element {
                                                                 option { value: "off", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_accel_off\")}" }
                                                                 option { value: "performance", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_accel_perf\")}" }
                                                                 option { value: "precision", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_accel_prec\")}" }
+                                                                if sm86_settings.read().super_resolution == crate::core::sm86_fg::Sm86Accel::Custom { option { value: "custom", "INI" } }
                                                             }
                                                             span { "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_rr\")}" }
                                                             select {
                                                                 class: "passes-select",
-                                                                disabled: !*mfg_choice.read(),
+                                                                disabled: !*mfg_choice.read() || sm86_injected,
                                                                 value: match sm86_settings.read().ray_reconstruction {
                                                                     crate::core::sm86_fg::Sm86Accel::Off => "off",
                                                                     crate::core::sm86_fg::Sm86Accel::Performance => "performance",
                                                                     crate::core::sm86_fg::Sm86Accel::Precision => "precision",
+                                                                    crate::core::sm86_fg::Sm86Accel::Custom => "custom",
                                                                 },
                                                                 onchange: move |e| {
                                                                     let accel = match e.value().as_str() {
                                                                         "performance" => crate::core::sm86_fg::Sm86Accel::Performance,
                                                                         "precision" => crate::core::sm86_fg::Sm86Accel::Precision,
+                                                                        "custom" => crate::core::sm86_fg::Sm86Accel::Custom,
                                                                         _ => crate::core::sm86_fg::Sm86Accel::Off,
                                                                     };
                                                                     sm86_settings.with_mut(|s| s.ray_reconstruction = accel);
@@ -4212,6 +4219,7 @@ pub fn App() -> Element {
                                                                 option { value: "off", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_accel_off\")}" }
                                                                 option { value: "performance", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_accel_perf\")}" }
                                                                 option { value: "precision", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_accel_prec\")}" }
+                                                                if sm86_settings.read().ray_reconstruction == crate::core::sm86_fg::Sm86Accel::Custom { option { value: "custom", "INI" } }
                                                             }
                                                             label { style: "display: inline-flex; align-items: center; gap: 6px; cursor: pointer;",
                                                                 input {
@@ -4357,14 +4365,19 @@ pub fn App() -> Element {
                                                         onclick: {
                                                             let target_game = target_game.clone();
                                                             let frame_gen_gpu = primary_gpu.clone();
+                                                            let sm86_injected_val = sm86_injected;
                                                             let cur_eff_backend = effective_backend.clone();
                                                             let cur_eff_route = effective_route.clone();
                                                             let opti_pre_sr_val = *opti_pre_sr.read();
                                                             let opti_passes_val = *opti_passes.read();
                                                             let mfg_choice_val = *mfg_choice.read();
                                                             let mfg_multiplier_val = *mfg_multiplier.read();
-                                                            let sm86_settings_val = *sm86_settings.read();
-                                                            let nr_style_choice_val = *nr_style_choice.read();
+                                                            let mut sm86_settings_val = *sm86_settings.read();
+                                                            if sm86_injected_val {
+                                                                sm86_settings_val.super_resolution = crate::core::sm86_fg::Sm86Accel::Off;
+                                                                sm86_settings_val.ray_reconstruction = crate::core::sm86_fg::Sm86Accel::Off;
+                                                            }
+                                                            let nr_style_choice_val = if cur_eff_backend == "optiscaler" { opti_pre_sr_val } else { *nr_style_choice.read() };
                                                             let nr_style_val = if nr_style_choice_val { *nr_style_preset.read() } else { 0 };
                                                             move |_| {
                                                                 if *is_busy.read() {

@@ -209,7 +209,7 @@ pub enum Sm86Tier {
 }
 
 /// DLSS Super Resolution / Ray Reconstruction acceleration tier. Both are RTX 30 / 20
-/// only and need the extra packs (about 190 MB).
+/// only and need the extra packs (about 145 MB archive).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Sm86Accel {
     /// Not touched: the game keeps its own DLSS.
@@ -219,20 +219,33 @@ pub enum Sm86Accel {
     Performance,
     /// SR `Auto-INT8`, RR `Mixed`: near-lossless INT8.
     Precision,
+    /// A mode set by hand in the INI that Studio has no entry for (e.g. `M-PERF`).
+    /// The value is kept as is and the pack stays installed.
+    Custom,
 }
 
 impl Sm86Accel {
     fn sr_value(self) -> &'static str {
-        match self { Self::Off => "Off", Self::Performance => "Auto-PERF", Self::Precision => "Auto-INT8" }
+        match self { Self::Off => "Off", Self::Performance => "Auto-PERF", Self::Precision => "Auto-INT8", Self::Custom => "" }
     }
     fn rr_value(self) -> &'static str {
-        match self { Self::Off => "Off", Self::Performance => "Performance", Self::Precision => "Mixed" }
+        match self { Self::Off => "Off", Self::Performance => "Performance", Self::Precision => "Mixed", Self::Custom => "" }
     }
     fn parse_sr(value: &str) -> Self {
-        match value.trim().to_ascii_lowercase().as_str() { "auto-perf" => Self::Performance, "auto-int8" => Self::Precision, _ => Self::Off }
+        match value.trim().to_ascii_lowercase().as_str() {
+            "auto-perf" => Self::Performance,
+            "auto-int8" => Self::Precision,
+            "" | "off" => Self::Off,
+            _ => Self::Custom,
+        }
     }
     fn parse_rr(value: &str) -> Self {
-        match value.trim().to_ascii_lowercase().as_str() { "performance" => Self::Performance, "mixed" => Self::Precision, _ => Self::Off }
+        match value.trim().to_ascii_lowercase().as_str() {
+            "performance" => Self::Performance,
+            "mixed" => Self::Precision,
+            "" | "off" => Self::Off,
+            _ => Self::Custom,
+        }
     }
 }
 
@@ -348,8 +361,25 @@ pub fn configure_ini_with(base: &str, multiplier: u32, settings: Option<&Sm86Set
         ("SuperResolution", "Mode", settings.super_resolution.sr_value().into()),
         ("RayReconstruction", "Mode", settings.ray_reconstruction.rr_value().into()),
     ];
+    // `Custom` keeps whatever the INI already holds for that key.
+    for (section, key, accel) in [
+        ("SuperResolution", "Mode", settings.super_resolution),
+        ("RayReconstruction", "Mode", settings.ray_reconstruction),
+    ] {
+        if accel == Sm86Accel::Custom {
+            let kept = crate::core::ini::get_ini(base, section, key).map(|v| v.trim().to_string()).filter(|v| !v.is_empty());
+            if let Some(entry) = values.iter_mut().find(|(s, k, _)| *s == section && *k == key) {
+                entry.2 = kept.unwrap_or_else(|| "Off".into());
+            }
+        }
+    }
     if settings.debug_hud {
-        values.push(("Debug", "ToggleOfficialKey", "F9".into()));
+        // Keep a hotkey the user already chose.
+        let key = crate::core::ini::get_ini(base, "Debug", "ToggleOfficialKey")
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "F9".into());
+        values.push(("Debug", "ToggleOfficialKey", key));
     }
     // No options supplied (Big Picture, CLI, reinstall): keep every value the INI
     // already holds, including ones Studio has no control for (Optimized=3, a custom
@@ -538,6 +568,20 @@ mod tests {
         assert_eq!(get_ini(&kept, "FrameGeneration", "MaxGeneratedFrames"), Some("4".into()));
         assert_eq!(Sm86Settings::from_ini(&configure_ini("", 4).unwrap()), Sm86Settings::default());
         assert_eq!(get_ini(&ini, "Unrelated", "Key"), Some("1".into()));
+    }
+
+    #[test]
+    fn hand_set_sr_mode_survives_ui_round_trip_and_keeps_its_pack() {
+        let base = "[SuperResolution]\nMode=M-PERF\n[Debug]\nDebugHud=1\nToggleOfficialKey=F8\n";
+        let loaded = Sm86Settings::from_ini(base);
+        assert_eq!(loaded.super_resolution, Sm86Accel::Custom);
+        assert!(!Sm86Payload::pack_files(&loaded).is_empty());
+        let out = configure_ini_with(base, 4, Some(&loaded)).unwrap();
+        assert_eq!(get_ini(&out, "SuperResolution", "Mode"), Some("M-PERF".into()));
+        assert_eq!(get_ini(&out, "Debug", "ToggleOfficialKey"), Some("F8".into()));
+        let off = Sm86Settings { super_resolution: Sm86Accel::Off, ..loaded };
+        let out = configure_ini_with(base, 4, Some(&off)).unwrap();
+        assert_eq!(get_ini(&out, "SuperResolution", "Mode"), Some("Off".into()));
     }
 
     #[test]

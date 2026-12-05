@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [2.0.3] - Unreleased
 
 ### Added
+- **Driver check for RTX 30 Frame Generation**: the NVIDIA driver version is read through DXGI and SM86 is refused below R580 (an unreadable version is allowed).
+- Hand-set SM86 SR / RR modes (e.g. `M-PERF`) and a custom debug hotkey are now preserved instead of being reset; the SR / RR packs stay installed for them.
+- Clean also removes the `dlssg_sm86` runtime folder; the runtime-log exception is scoped to the game folder; incomplete downloads are rejected.
 - **Upstream 2.0.3 merged**: Sunshine / Apollo streaming lifecycle, Neural Rendering deployment gating with the Streamline guidance modal, Cloudflare R2 add-on CDN, RenoDX engine priority resolution with PE-header versioning, OptiScaler Skynizz v1.2.1 and the journal parity / vanilla backup continuity rework. The fork's RTX 30 backend, scan fixes and translations were ported onto upstream's split module layout (`routes/sm86.rs`, `scan/`, `journal/`, `i18n/langs/`).
 - **DLSSG SM86 0.4.3**: pinned to commit `75f8cd6`. The proxies are now small loaders and the backend, kernel pack and bundled DLSS-G runtime are deployed into a `dlssg_sm86\` folder (journaled, removed on restore). Managed 0.3.4 / 0.3.5 installs are recognised and upgraded in place with rollback. Requires NVIDIA driver R580 or newer.
 - **SM86 options per game**: FG preset (A / B / C), FG quality (Precise / Fast / Performance), DLSS Super Resolution and Ray Reconstruction acceleration (Off / Performance / Precision; packs downloaded once from the SHA-256 pinned release archive and removed when switched off), in-game timing HUD and verbose log. Big Picture and the CLI keep whatever the INI already holds.

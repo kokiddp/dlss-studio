@@ -140,7 +140,7 @@ fn test_manor_lords_project_plugins_real() {
     assert!(game.dlss_version.is_some(), "nvngx_dlss.dll lives in ManorLords/Plugins/DLSS/Binaries/ThirdParty/Win64");
     assert!(game.has_native_dlss());
     assert!(dlss_studio::core::framegen::has_native_dlssg(&game), "DLSS-G lives in ManorLords/Plugins/StreamlineCore");
-    let rtx30 = dlss_studio::core::gpu::GpuInfo { name: "NVIDIA GeForce RTX 3080".into(), vendor_id: 0x10de, device_id: 0, dedicated_video_memory: 0, is_rtx_40: false };
+    let rtx30 = dlss_studio::core::gpu::GpuInfo { name: "NVIDIA GeForce RTX 3080".into(), vendor_id: 0x10de, device_id: 0, dedicated_video_memory: 0, is_rtx_40: false, driver_version: None };
     for route in [dlss_studio::core::routes::InstallRoute::Native, dlss_studio::core::routes::InstallRoute::Feeder, dlss_studio::core::routes::InstallRoute::OptiScaler] {
         let capability = dlss_studio::core::framegen::framegen_capability(&game, &rtx30, route);
         assert_eq!(capability.backend, dlss_studio::core::framegen::FrameGenBackend::DlssgSm86, "{:?}", capability.reason);

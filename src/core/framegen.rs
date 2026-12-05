@@ -44,6 +44,9 @@ pub fn max_multiplier(capability: &FrameGenCapability) -> u32 {
     if capability.backend == FrameGenBackend::DlssgSm86 && !capability.injected { 6 } else { 4 }
 }
 
+/// Minimum NVIDIA driver for DLSSG SM86 0.4 (R580), as `major*100 + minor` digits.
+pub const MIN_SM86_DRIVER: u32 = 58000;
+
 pub fn framegen_capability(
     game: &GameEntry,
     gpu: &GpuInfo,
@@ -60,6 +63,10 @@ pub fn framegen_capability(
     if gpu.nvidia_arch() == NvidiaArch::Ampere {
         if !game.api.eq_ignore_ascii_case("DirectX 12") && !game.api.eq_ignore_ascii_case("d3d12") {
             return reject("RTX 30 Frame Generation requires DirectX 12 (not DX11 or Vulkan).");
+        }
+        // SM86 0.4 needs NVIDIA driver R580+. Unknown version: allow, the runtime reports it.
+        if gpu.driver_version.map(|v| v < MIN_SM86_DRIVER).unwrap_or(false) {
+            return reject("RTX 30 Frame Generation (SM86 0.4) requires NVIDIA driver 580 or newer. Update the graphics driver.");
         }
         if has_native_dlssg(game) {
             return FrameGenCapability {
@@ -172,6 +179,7 @@ mod tests {
             device_id: 0,
             dedicated_video_memory: 0,
             is_rtx_40: model.starts_with("40"),
+            driver_version: None,
         }
     }
 
@@ -200,6 +208,17 @@ mod tests {
                 FrameGenBackend::DlssgSm86
             );
         }
+    }
+
+    #[test]
+    fn sm86_needs_driver_580_but_unknown_driver_is_allowed() {
+        let mut old = gpu("3080");
+        old.driver_version = Some(57979);
+        assert!(framegen_capability(&game(), &old, InstallRoute::Native).reason.is_some());
+        old.driver_version = Some(58000);
+        assert_eq!(framegen_capability(&game(), &old, InstallRoute::Native).backend, FrameGenBackend::DlssgSm86);
+        old.driver_version = None;
+        assert_eq!(framegen_capability(&game(), &old, InstallRoute::Native).backend, FrameGenBackend::DlssgSm86);
     }
 
     #[test]

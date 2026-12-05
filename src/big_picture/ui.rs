@@ -3320,7 +3320,7 @@ async fn deploy_or_restore_payload(
             // Options are not changed here, so fetch whatever the installed INI already enables.
             let wanted = crate::core::sm86_fg::settings_for_deploy(None, &target_game.dir, &target_game.exe_path);
             if let Err(err) = crate::core::sm86_fg::ensure_payload_for(&wanted, &mut lines).await {
-                status_banner.set(Some(format!("Installation failed: {}", err)));
+                status_banner.set(Some(crate::core::i18n::t_param(&lang, "bp_status_install_error", &err.to_string())));
                 return false;
             }
         }
