@@ -3,8 +3,8 @@
 ### RTX 30 fork integration
 
 - Integrates upstream Studio 2.0.1 while retaining the fork's experimental RTX 30 backend and deployment/recovery protections.
-- Updates DLSSG SM86 to pinned 0.3.5 (`9621db573e07ed54f50c15bbb585ed9a7bdfac28`) with individually verified forwarding DLLs and notices. Upstream 0.3.5 fixes a defect present since 0.3.0 where re-creating the frame-generation feature (menu/resolution/quality changes, toggling frame generation) could use the wrong optimized inference kernel, causing corrupted generated frames or random crashes/driver resets.
-- Recognizes managed 0.3.4 DLLs for in-place upgrade, rollback, and removal; new payloads must match 0.3.5. Failed upgrades recover the old installation.
+- Updates DLSSG SM86 to pinned 0.4.3 (`75f8cd65fa45a2166b50879c18c57d7f3d03f33c`): individually verified proxies, backend, kernel pack, bundled DLSS-G runtime (deployed to a `dlssg_sm86\` folder) and notices. The INI is written in the 0.4 layout (`[DLSSG] Optimized` / `Preset`); 0.3.x spellings that 0.4 rejects are dropped when an INI is carried over. 0.4 requires NVIDIA driver R580 or newer. Upstream 0.3.5 fixes a defect present since 0.3.0 where re-creating the frame-generation feature (menu/resolution/quality changes, toggling frame generation) could use the wrong optimized inference kernel, causing corrupted generated frames or random crashes/driver resets.
+- Recognizes managed 0.3.4 and 0.3.5 DLLs for in-place upgrade, rollback, and removal; new payloads must match 0.4.3. Failed upgrades recover the old installation.
 - Adds 5x and 6x ceiling options to the SM86 multiplier selector, matching the 0.3.5 runtime's raised cap (`MaxGeneratedFrames` up to 5). The Ada/RTX 40 MFG-unlock route is unaffected and remains capped at 4x.
 - Restores the installed SM86 multiplier in the game sheet. Renderer **Force Override** does not bypass GPU/API/native-FG, integrity, ownership, or recovery checks.
 - Big Picture mode uses the same Frame Generation policy as the desktop sheet: RTX 30 deploys SM86 with 2x–6x ceilings (downloading the verified runtime when needed) and no longer shows the RTX 40 hardware advisory.

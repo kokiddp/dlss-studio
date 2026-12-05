@@ -15,7 +15,7 @@ hardware by the implementation author. Existing RTX 40 routes remain available.
    Studio's manifest do not qualify as native DLSS-G support.
 4. Enable **Frame Generation — DLSSG SM86 (experimental, RTX 30)** in the game
    sheet. The feature is opt-in. Choose a 2x, 3x, 4x, 5x, or 6x ceiling (5x/6x
-   require the 0.3.5+ runtime).
+   require the 0.3.5+ runtime; Studio pins 0.4.3).
 5. Install while the game is closed. Studio downloads the pinned external
    runtime and notices from upstream, verifies SHA-256, then deploys it.
 6. Start the game and enable DLSS Frame Generation in its own settings. The
@@ -80,14 +80,23 @@ experimental settings are not added or exposed by Studio.
 
 ## Payload and ownership
 
-Pinned upstream: [dlssg_for_sm86 0.3.5, commit 9621db5](https://github.com/sdli1995/dlssg_for_sm86/tree/9621db573e07ed54f50c15bbb585ed9a7bdfac28).
-The 310.9 builds are individually hashed in `src/core/sm86_fg.rs`:
+Pinned upstream: [dlssg_for_sm86 0.4.3, commit 75f8cd6](https://github.com/sdli1995/dlssg_for_sm86/tree/75f8cd65fa45a2166b50879c18c57d7f3d03f33c).
+The files below are individually hashed in `src/core/sm86_fg.rs`:
 
 - `version.dll`
 - `alternatives/winmm.dll` → `winmm.dll`
 - `alternatives/dbghelp.dll` → `dbghelp.dll`
 - `alternatives/dinput8.dll` → `dinput8.dll`
 - `THIRD_PARTY_NOTICES.txt` → `dlssg_sm86_THIRD_PARTY_NOTICES.txt`
+- `dlssg_sm86/backend/sm86_backend.dll`, `dlssg_sm86/kernels/fg_kernels.dll`,
+  `dlssg_sm86/runtime/nvngx_dlssg.dll` (bundled 310.9.16 runtime) and
+  `dlssg_sm86/xefg/xefg_kernels.dll` → a `dlssg_sm86\` folder beside the proxies
+
+Since 0.4.0 the proxies are small loaders and the runtime lives in that folder
+(about 55 MB in total instead of four 30 MB builds). Super Resolution and Ray
+Reconstruction packs are not deployed; Studio leaves those switches `Off`.
+Upstream 0.4.1 made an NVIDIA driver of R580 or newer a hard requirement:
+older drivers leave Frame Generation disabled.
 
 These are distinct forwarding DLLs, not four renamed copies of `version.dll`.
 The first loaded proxy activates the runtime; the others forward system calls.
@@ -105,14 +114,21 @@ redistribution rights have been granted. Any packaging or redistribution of
 the runtime still requires review of the upstream and NVIDIA terms. Upstream
 third-party notices are retained verbatim in the cache and the game directory.
 
-### Updating from SM86 0.3.4
+### Updating from SM86 0.3.4 / 0.3.5
 
-Studio retains the exact filename-specific 0.3.4 hashes for ownership,
+Studio retains the exact filename-specific 0.3.4 and 0.3.5 hashes for ownership,
 upgrade, rollback, and removal. Reinstall with SM86 enabled to replace all four
-proxies with the pinned 0.3.5 builds; no manual DLL deletion is required. New
-payload verification accepts only 0.3.5. A failed upgrade recovers the previous
-0.3.4 files and configuration from its checkpoint. As with reinstalling 0.3.5,
-foreign or externally modified files block the operation.
+proxies with the pinned 0.4.3 builds and add the `dlssg_sm86\` folder; no manual
+DLL deletion is required. New payload verification accepts only 0.4.3. A failed
+upgrade recovers the previous files and configuration from its checkpoint.
+Foreign or externally modified files block the operation.
+
+The 0.4 loader no longer reads `[FrameGeneration] Optimized` and
+`[Compatibility] Preset` (a lone `Optimized` there disables Frame Generation), so
+Studio rewrites them as `[DLSSG] Optimized=1` / `Preset=A` when it carries an
+existing INI over and removes the retired `[Runtime] CacheDirectory`.
+Restoring removes the managed files and the emptied `dlssg_sm86\` folders; a
+folder that still holds runtime logs is left in place.
 
 The game sheet reflects deployed renderer settings and reads SM86's
 configured 2x–6x ceiling. Renderer route advisories and **Force Override**

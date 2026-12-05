@@ -162,7 +162,7 @@ The release links below point to the original upstream project and **do not incl
    - Select your **Rendering backend** (`ReShade` or `OptiScaler DLSS-NR`).
    - If using ReShade, select your **Installation route** (`Native DLSS (RenoDX)` or `DLSS 5 Feeder`).
    - If supported by your hardware and game engine, toggle **`Pre-SR Multipass`** (`1x`, `2x`, or `3x` passes) or **`Frame Generation`**. The FG control identifies the selected backend and explains unsupported configurations.
-   - For RTX 30, opt into **`DLSSG SM86 (experimental, RTX 30)`** and choose a **2x–6x ceiling** (5x/6x require SM86 0.3.5+ and the game's own DLSS-G; injection is capped at 4x). The installer downloads and verifies the runtime when selected.
+   - For RTX 30, opt into **`DLSSG SM86 (experimental, RTX 30)`** and choose a **2x–6x ceiling** (5x/6x require SM86 0.3.5+ (Studio pins 0.4.3) and the game's own DLSS-G; injection is capped at 4x). The installer downloads and verifies the runtime when selected.
 4. **Click "Install DLSS 5"** (ensuring the game is closed).
 5. **Launch Your Game**: Launch via the "Launch Game" button or your regular launcher. For SM86, enable DLSS Frame Generation in the game's own settings.
 6. **10-Foot Big Picture Mode**:
@@ -204,7 +204,7 @@ The 2x–6x UI ceilings map to `MaxGeneratedFrames=1–5`. Studio configures opt
 
 ### Installation, conflicts, and restore
 
-- SM86 0.3.5 is pinned to upstream commit `9621db573e07ed54f50c15bbb585ed9a7bdfac28`. Each DLL and the upstream notices are SHA-256 verified in a separate versioned cache. Existing Studio-managed 0.3.4 installations can be upgraded in place or restored; new installs always use 0.3.5.
+- SM86 0.4.3 is pinned to upstream commit `75f8cd65fa45a2166b50879c18c57d7f3d03f33c`. Each DLL (proxies, backend, kernel pack, bundled runtime) and the upstream notices are SHA-256 verified in a separate versioned cache. Existing Studio-managed 0.3.4 and 0.3.5 installations can be upgraded in place or restored; new installs always use 0.4.3. The runtime is deployed into a `dlssg_sm86\` folder beside the proxies, and the NVIDIA driver must be R580 or newer.
 - Installation requires the complete, distinct upstream proxy set: `version.dll`, `winmm.dll`, `dbghelp.dll`, and `dinput8.dll`. Foreign files block installation. A previous Studio-managed backend may be replaced only when its bytes match the expected payload.
 - Only one managed FG backend is installed at a time. SM86 does not use `dxgi.dll` or `d3d12.dll` as its proxy.
 - Backend changes, reinstallations, and **Restore originals** retain original backups and track introduced files. If a completed installation's SM86 proxy has changed externally, resolve the conflict before switching or restoring.

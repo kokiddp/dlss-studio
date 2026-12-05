@@ -238,6 +238,21 @@ fn deploy_sm86_files(
     let text = sm86_fg::configure_ini(previous_ini.unwrap_or(""), opts.mfg_multiplier)?;
     track_and_write(manifest, &opts.game_dir, &backup, &ini, &text, "sm86_config", log).map_err(|e| e.to_string())?;
     track_and_copy(manifest, &opts.game_dir, &backup, &payload.directory.join(sm86_fg::NOTICE_NAME), &mod_root.join(sm86_fg::NOTICE_NAME), "sm86_notice", log).map_err(|e| e.to_string())?;
+    // Backend, kernel pack and bundled runtime live in dlssg_sm86\ beside the proxy.
+    let runtime_dir = mod_root.join(sm86_fg::RUNTIME_DIR);
+    match fs::symlink_metadata(&runtime_dir) {
+        Ok(meta) if meta.is_dir() => {}
+        Ok(_) => return Err(format!("SM86 runtime target is not a directory: {}", runtime_dir.display())),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir_all(&runtime_dir).map_err(|e| e.to_string())?;
+            let rel = runtime_dir.strip_prefix(&opts.game_dir).map_err(|_| "SM86 runtime must be inside the game directory")?.to_string_lossy().to_string();
+            if !manifest.added_dirs.contains(&rel) { manifest.added_dirs.push(rel); }
+        }
+        Err(error) => return Err(error.to_string()),
+    }
+    for (rel, _) in sm86_fg::RUNTIME_FILES {
+        track_and_copy(manifest, &opts.game_dir, &backup, &payload.directory.join(rel), &mod_root.join(rel), "sm86_runtime", log).map_err(|e| e.to_string())?;
+    }
     Ok(())
 }
 
@@ -260,6 +275,10 @@ fn remove_managed_sm86(game_dir: &Path) -> Result<(), String> {
             let target = parent.join(name).to_string_lossy().to_string();
             if !targets.contains(&target) { targets.push(target); }
         }
+        for (runtime, _) in sm86_fg::RUNTIME_FILES {
+            let target = parent.join(runtime).to_string_lossy().replace('/', std::path::MAIN_SEPARATOR_STR);
+            if !targets.contains(&target) { targets.push(target); }
+        }
     }
     for rel in &targets {
         let path = game_dir.join(rel);
@@ -272,6 +291,18 @@ fn remove_managed_sm86(game_dir: &Path) -> Result<(), String> {
         }
     }
     manifest.added.retain(|rel| !targets.contains(rel));
+    // Remove the runtime directories this install created, deepest first. A
+    // directory that still holds anything else (logs, user files) is kept.
+    let mut dirs = manifest.added_dirs.iter()
+        .filter(|rel| Path::new(rel.as_str()).components().next().map(|c| c.as_os_str() == std::ffi::OsStr::new(sm86_fg::RUNTIME_DIR)).unwrap_or(false)
+            || rel.replace('/', std::path::MAIN_SEPARATOR_STR).split(std::path::MAIN_SEPARATOR).any(|part| part == sm86_fg::RUNTIME_DIR))
+        .cloned().collect::<Vec<_>>();
+    dirs.sort_by_key(|rel| std::cmp::Reverse(Path::new(rel).components().count()));
+    for rel in dirs {
+        if fs::remove_dir(game_dir.join(&rel)).is_ok() || !game_dir.join(&rel).exists() {
+            manifest.added_dirs.retain(|d| d != &rel);
+        }
+    }
     manifest.frame_gen_proxies.clear();
     manifest.frame_gen_backend = Some(FrameGenBackend::None);
     save_manifest(game_dir, &manifest).map_err(|e| e.to_string())
@@ -460,6 +491,10 @@ mod tests {
         fs::create_dir_all(&payload_dir).unwrap();
         for (name, _, _) in sm86_fg::PROXIES { fs::write(payload_dir.join(name), b"synthetic proxy").unwrap(); }
         fs::write(payload_dir.join(sm86_fg::NOTICE_NAME), b"synthetic notices").unwrap();
+        for (rel, _) in sm86_fg::RUNTIME_FILES {
+            fs::create_dir_all(payload_dir.join(rel).parent().unwrap()).unwrap();
+            fs::write(payload_dir.join(rel), b"synthetic runtime").unwrap();
+        }
         let original = "; original\n[User]\nKeep=1\n";
         fs::write(bin.join(sm86_fg::INI_NAME), original).unwrap();
         fs::write(bin.join("user-mod.dll"), b"do not touch").unwrap();
@@ -473,14 +508,46 @@ mod tests {
         deploy_sm86_files(&opts, &sm86_fg::Sm86Payload { directory: payload_dir }, &bin, Some(original), &mut manifest, &mut Vec::new()).unwrap();
         let saved = crate::core::journal::read_manifest(&game).unwrap();
         assert_eq!(saved.frame_gen_proxies.len(), 4);
-        assert_eq!(saved.added.len(), 5);
+        assert_eq!(saved.added.len(), 5 + sm86_fg::RUNTIME_FILES.len());
         assert_eq!(saved.replaced.len(), 1);
+        for (rel, _) in sm86_fg::RUNTIME_FILES { assert!(bin.join(rel).is_file()); }
         assert_eq!(get_ini(&fs::read_to_string(bin.join(sm86_fg::INI_NAME)).unwrap(), "FrameGeneration", "MaxGeneratedFrames"), Some("3".into()));
         crate::core::journal::restore_game(&game).unwrap();
         assert_eq!(fs::read_to_string(bin.join(sm86_fg::INI_NAME)).unwrap(), original);
         assert_eq!(fs::read(bin.join("user-mod.dll")).unwrap(), b"do not touch");
         for (name, _, _) in sm86_fg::PROXIES { assert!(!bin.join(name).exists()); }
         assert!(!bin.join(sm86_fg::NOTICE_NAME).exists());
+        assert!(!bin.join(sm86_fg::RUNTIME_DIR).exists(), "emptied runtime directories are removed");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn sm86_restore_keeps_runtime_directory_with_user_files() {
+        use crate::core::{framegen::FrameGenBackend, sm86_fg};
+        let root = sm86_test_dir("restore-logs");
+        let game = root.join("game");
+        let bin = game.join("bin");
+        let payload_dir = root.join("payload");
+        fs::create_dir_all(&bin).unwrap();
+        for (name, _, _) in sm86_fg::PROXIES { fs::create_dir_all(&payload_dir).unwrap(); fs::write(payload_dir.join(name), b"p").unwrap(); }
+        fs::write(payload_dir.join(sm86_fg::NOTICE_NAME), b"n").unwrap();
+        for (rel, _) in sm86_fg::RUNTIME_FILES {
+            fs::create_dir_all(payload_dir.join(rel).parent().unwrap()).unwrap();
+            fs::write(payload_dir.join(rel), b"r").unwrap();
+        }
+        let opts = DeployOptions { game_dir: game.clone(), mfg_multiplier: 2, ..Default::default() };
+        let mut manifest = ActiveManifest {
+            frame_gen_backend: Some(FrameGenBackend::DlssgSm86),
+            deployment_in_progress: true,
+            backup_prefix: Some("originals/sm86-logs".into()),
+            ..Default::default()
+        };
+        deploy_sm86_files(&opts, &sm86_fg::Sm86Payload { directory: payload_dir }, &bin, None, &mut manifest, &mut Vec::new()).unwrap();
+        fs::create_dir_all(bin.join("dlssg_sm86/logs")).unwrap();
+        fs::write(bin.join("dlssg_sm86/logs/dlssg_sm86.log"), b"runtime log").unwrap();
+        crate::core::journal::restore_game(&game).unwrap();
+        for (rel, _) in sm86_fg::RUNTIME_FILES { assert!(!bin.join(rel).exists()); }
+        assert_eq!(fs::read(bin.join("dlssg_sm86/logs/dlssg_sm86.log")).unwrap(), b"runtime log");
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -800,6 +867,10 @@ mod tests {
         let verified = payloads.sm86.as_ref().unwrap().directory.clone();
         for name in sm86_fg::PROXIES.iter().map(|p| p.0).chain(std::iter::once(sm86_fg::NOTICE_NAME)) {
             fs::copy(verified.join(name), local_payload.join(name)).unwrap();
+        }
+        for (rel, _) in sm86_fg::RUNTIME_FILES {
+            fs::create_dir_all(local_payload.join(rel).parent().unwrap()).unwrap();
+            fs::copy(verified.join(rel), local_payload.join(rel)).unwrap();
         }
         payloads.sm86 = Some(sm86_fg::Sm86Payload { directory: local_payload.clone() });
         fn fail_late(opts: &DeployOptions, payloads: &PayloadBundle) -> Result<DeployResult, String> {

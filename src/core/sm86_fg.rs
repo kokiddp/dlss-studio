@@ -1,13 +1,14 @@
 //! External, pinned dlssg_for_sm86 payload. No upstream code or binaries are
-//! linked into Studio. Hashes cover the signed 310.9 DLLs at RELEASE_COMMIT.
+//! linked into Studio. Hashes cover the signed proxies, backend, kernel pack and
+//! bundled DLSS-G runtime at RELEASE_COMMIT.
 use crate::core::{downloader, ini::set_ini, journal};
 use std::{
     fs,
     path::{Path, PathBuf},
 };
 
-pub const RELEASE_VERSION: &str = "0.3.5";
-pub const RELEASE_COMMIT: &str = "9621db573e07ed54f50c15bbb585ed9a7bdfac28";
+pub const RELEASE_VERSION: &str = "0.4.3";
+pub const RELEASE_COMMIT: &str = "75f8cd65fa45a2166b50879c18c57d7f3d03f33c";
 pub const INI_NAME: &str = "dlssg_sm86.ini";
 pub const NOTICE_NAME: &str = "dlssg_sm86_THIRD_PARTY_NOTICES.txt";
 
@@ -17,26 +18,26 @@ pub const PROXIES: [(&str, &str, &str); 4] = [
     (
         "version.dll",
         "version.dll",
-        "c3934a09399f022504227c72df0bf8c0de55f9a08880dddde898c5262cefa838",
+        "db33d7c17abbe52c0f67a6efccb22831221535368b93d7da174512d53c91d5b6",
     ),
     (
         "winmm.dll",
         "alternatives/winmm.dll",
-        "bc3cef25c1ccbbdccdd93db9fae845104bb6c71fd433240e26641881a7e46658",
+        "4280a3feef70d8bdfbbb4cccaaba4b9b9f281acfd406618842b633c84ed95734",
     ),
     (
         "dbghelp.dll",
         "alternatives/dbghelp.dll",
-        "dfe7f44baa68d237dfe040d4b4cfc9bd44b01e661f3051996db1144e6bb388cb",
+        "3d5cdfa3ac304d11e3dd660fec7d79ea748ee5728de8a4be46378a2a4b966b88",
     ),
     (
         "dinput8.dll",
         "alternatives/dinput8.dll",
-        "4fbad08bb9360a1cd1309a82586353484fe64b7220199344ab83fae308176c6b",
+        "2665009c2c35e8dc54f90da2c593a47d0ecfe53ec5321d8c54ae6dd4a8f9a156",
     ),
 ];
-// Recognition only: keep 0.3.4 installations owned across an upgrade so they
-// can be replaced, rolled back, or restored. New deployments verify only 0.3.5.
+// Recognition only: keep 0.3.4 / 0.3.5 installations owned across an upgrade so
+// they can be replaced, rolled back, or restored. New deployments verify only 0.4.3.
 pub const LEGACY_RELEASE_COMMIT: &str = "196fcb61ef414992a6bef2d237ff609aab09f0d9";
 pub const LEGACY_PROXIES: [(&str, &str, &str); 4] = [
     ("version.dll", "version.dll", "575c9bb475c836cef3c40d7195656955e14220aa9f0f7dde9d817a91911cb85f"),
@@ -44,7 +45,28 @@ pub const LEGACY_PROXIES: [(&str, &str, &str); 4] = [
     ("dbghelp.dll", "alternatives/dbghelp.dll", "50e1c50cb45a5512bcead3ea22da560776db67f7ab8f7fe9c583b4ecee7b7a41"),
     ("dinput8.dll", "alternatives/dinput8.dll", "ccc0fc43f9ac1a622f37c71ea480dd75641cb6426af8023ed344a89189af5c8c"),
 ];
-const NOTICE_HASH: &str = "ac3b44ab30a4235edd18feca1ab4f802d57c8d3d0ee4878dc77b81a6b127155f";
+const NOTICE_HASH: &str = "4963071aad4988b4b2323a35eb36ae0fbb23faba3d50be03cf0d85313f5206b9";
+
+/// Directory beside the proxy that holds the backend, kernel pack and runtime.
+pub const RUNTIME_DIR: &str = "dlssg_sm86";
+/// (path relative to the game's proxy directory and to the upstream repository,
+/// SHA-256). Without `fg_kernels.dll` frame generation does not start. The
+/// Super Resolution / Ray Reconstruction packs are not deployed: Studio keeps
+/// those switches off.
+pub const RUNTIME_FILES: [(&str, &str); 4] = [
+    ("dlssg_sm86/backend/sm86_backend.dll", "bc2cb4a266c8248cf77c02eddb2da6f32a04b3f52f7c5d339403dad84a3da10f"),
+    ("dlssg_sm86/kernels/fg_kernels.dll", "d57cbe0edb456da92fe61220a881b176e2d88190c1e4723f846842205dfa3bbf"),
+    ("dlssg_sm86/runtime/nvngx_dlssg.dll", "cadee1aa6db3907babdc3285da2aebc4553d92b89c38ba3eae8abd8bba1bea72"),
+    ("dlssg_sm86/xefg/xefg_kernels.dll", "ffe687a1d9fb68ccecc6a57fe98ab48be317a81a01dd3d51af085c12b77a6b6d"),
+];
+/// 0.3.5 proxies (self-contained 310.9 builds). Recognition only, so managed
+/// 0.3.5 installations can be upgraded, rolled back and removed.
+pub const LEGACY_PROXIES_035: [(&str, &str, &str); 4] = [
+    ("version.dll", "version.dll", "c3934a09399f022504227c72df0bf8c0de55f9a08880dddde898c5262cefa838"),
+    ("winmm.dll", "alternatives/winmm.dll", "bc3cef25c1ccbbdccdd93db9fae845104bb6c71fd433240e26641881a7e46658"),
+    ("dbghelp.dll", "alternatives/dbghelp.dll", "dfe7f44baa68d237dfe040d4b4cfc9bd44b01e661f3051996db1144e6bb388cb"),
+    ("dinput8.dll", "alternatives/dinput8.dll", "4fbad08bb9360a1cd1309a82586353484fe64b7220199344ab83fae308176c6b"),
+];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sm86Payload {
@@ -55,6 +77,9 @@ impl Sm86Payload {
     pub fn verify(&self) -> Result<(), String> {
         for (name, _, hash) in PROXIES {
             verify_hash(&self.directory.join(name), hash)?;
+        }
+        for (rel, hash) in RUNTIME_FILES {
+            verify_hash(&self.directory.join(rel), hash)?;
         }
         verify_hash(&self.directory.join(NOTICE_NAME), NOTICE_HASH)
     }
@@ -101,9 +126,17 @@ pub async fn ensure_payload(log: &mut Vec<String>) -> Result<Sm86Payload, String
         )
         .await?;
     }
+    for (rel, hash) in RUNTIME_FILES {
+        downloader::download_file_with_sha256(
+            &format!("{base}/{rel}"),
+            &payload.directory.join(rel),
+            hash,
+        )
+        .await?;
+    }
     payload.verify()?;
     log.push(format!(
-        "[SM86] Verified upstream {RELEASE_VERSION} ({RELEASE_COMMIT}), bundled 310.9 runtime"
+        "[SM86] Verified upstream {RELEASE_VERSION} ({RELEASE_COMMIT}), bundled DLSS-G runtime"
     ));
     Ok(payload)
 }
@@ -114,12 +147,21 @@ pub fn configure_ini(base: &str, multiplier: u32) -> Result<String, String> {
     }
     let values = [
         ("General", "Enabled", "1"),
-        ("FrameGeneration", "Optimized", "1"),
-        ("Compatibility", "Preset", "Auto"),
+        ("FrameGeneration", "Engine", "DLSS"),
+        ("DLSSG", "Optimized", "1"),
+        ("DLSSG", "Preset", "A"),
         ("Logging", "Level", "1"),
         ("Logging", "Directory", "dlssg_sm86\\logs"),
         ("Runtime", "Mode", "Bundled"),
-        ("Runtime", "CacheDirectory", ""),
+    ];
+    // Spellings from 0.3.x INIs. 0.4.x no longer reads them, and a lone
+    // `[FrameGeneration] Optimized` is `configuration_invalid`, which leaves
+    // frame generation disabled, so they are dropped when an INI is carried over.
+    let retired = [
+        ("FrameGeneration", "Optimized"),
+        ("Compatibility", "Preset"),
+        ("Compatibility", "OptimizedKernels"),
+        ("Runtime", "CacheDirectory"),
     ];
     // Remove every existing occurrence of managed keys first: Windows INI
     // readers differ in how they handle duplicate keys/sections. Updating only
@@ -134,7 +176,9 @@ pub fn configure_ini(base: &str, multiplier: u32) -> Result<String, String> {
         if trimmed.starts_with(';') || trimmed.starts_with('#') { return true; }
         let Some((key, _)) = trimmed.split_once('=') else { return true; };
         let ceiling = section.eq_ignore_ascii_case("FrameGeneration") && key.trim().eq_ignore_ascii_case("MaxGeneratedFrames");
-        !ceiling && !values.iter().any(|(s, k, _)| section.eq_ignore_ascii_case(s) && key.trim().eq_ignore_ascii_case(k))
+        !ceiling
+            && !values.iter().any(|(s, k, _)| section.eq_ignore_ascii_case(s) && key.trim().eq_ignore_ascii_case(k))
+            && !retired.iter().any(|(s, k)| section.eq_ignore_ascii_case(s) && key.trim().eq_ignore_ascii_case(k))
     }).collect::<Vec<_>>().join(newline);
     for (section, key, value) in values {
         text = set_ini(&text, section, key, value);
@@ -163,6 +207,7 @@ fn is_proxy_hash(installed_name: &str, hash: &str) -> bool {
     PROXIES
         .iter()
         .chain(LEGACY_PROXIES.iter())
+        .chain(LEGACY_PROXIES_035.iter())
         .any(|(name, _, expected)| name.eq_ignore_ascii_case(installed_name) && *expected == hash)
 }
 
@@ -230,6 +275,30 @@ mod tests {
     use crate::core::ini::get_ini;
 
     #[test]
+    fn upgrade_drops_0_3_spellings_that_0_4_rejects() {
+        let old = "[FrameGeneration]
+Optimized=1
+MaxGeneratedFrames=3
+[Compatibility]
+Preset=Auto
+SpoofArchToGame=1
+[Runtime]
+CacheDirectory=
+Mode=Auto
+";
+        let ini = configure_ini(old, 4).unwrap();
+        assert_eq!(get_ini(&ini, "FrameGeneration", "Optimized"), None);
+        assert_eq!(get_ini(&ini, "Compatibility", "Preset"), None);
+        assert_eq!(get_ini(&ini, "Runtime", "CacheDirectory"), None);
+        assert_eq!(get_ini(&ini, "DLSSG", "Optimized"), Some("1".into()));
+        assert_eq!(get_ini(&ini, "DLSSG", "Preset"), Some("A".into()));
+        assert_eq!(get_ini(&ini, "FrameGeneration", "Engine"), Some("DLSS".into()));
+        assert_eq!(get_ini(&ini, "Runtime", "Mode"), Some("Bundled".into()));
+        assert_eq!(get_ini(&ini, "FrameGeneration", "MaxGeneratedFrames"), Some("3".into()));
+        assert_eq!(get_ini(&ini, "Compatibility", "SpoofArchToGame"), Some("1".into()));
+    }
+
+    #[test]
     fn multiplier_ceiling_and_unrelated_settings() {
         for multiplier in 2..=6 {
             let ini = configure_ini("; keep me\n[Unrelated]\nKey=value\n", multiplier).unwrap();
@@ -237,10 +306,7 @@ mod tests {
                 get_ini(&ini, "FrameGeneration", "MaxGeneratedFrames"),
                 Some((multiplier - 1).to_string())
             );
-            assert_eq!(
-                get_ini(&ini, "FrameGeneration", "Optimized"),
-                Some("1".into())
-            );
+            assert_eq!(get_ini(&ini, "DLSSG", "Optimized"), Some("1".into()));
             assert!(ini.contains("; keep me"));
             assert!(ini.contains("Key=value"));
             assert!(!ini.contains("ForcePluginFrames"));
@@ -316,6 +382,14 @@ mod tests {
             .unwrap();
         assert!(is_proxy_hash("version.dll", version_hash));
         assert!(!is_proxy_hash("winmm.dll", version_hash));
+    }
+
+    #[test]
+    fn managed_0_3_5_proxies_stay_owned_but_are_not_deployable() {
+        for (name, _, hash) in LEGACY_PROXIES_035 {
+            assert!(is_proxy_hash(name, hash));
+            assert!(!PROXIES.iter().any(|p| p.2 == hash), "0.4.3 deployment must require the new bytes");
+        }
     }
 
     #[test]
