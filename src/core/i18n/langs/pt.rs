@@ -525,6 +525,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "theme_default_name" => Some("Meu tema"),
         "tooltip_dismiss" => Some("Clique para fechar"),
         "bp_hud_cycle_executable" => Some("Alternar executável"),
+        "sm86_opt_preset" => Some("Predefinição de FG"),
+        "sm86_opt_preset_a" => Some("A - padrão"),
+        "sm86_opt_preset_b" => Some("B - recomposição da UI"),
+        "sm86_opt_preset_c" => Some("C - FG Lite (mais rápido, bordas mais suaves)"),
+        "sm86_opt_tier" => Some("Qualidade de FG"),
+        "sm86_opt_tier_precise" => Some("Preciso (padrão)"),
+        "sm86_opt_tier_fast" => Some("Rápido (leve perda de qualidade)"),
+        "sm86_opt_tier_perf" => Some("Desempenho (INT8, menos VRAM)"),
+        "sm86_opt_hud" => Some("Mostrar HUD de tempos no jogo"),
+        "sm86_opt_log" => Some("Registro detalhado"),
+        "sm86_opt_note" => Some("Aplicado na implantação. Reinicie o jogo após alterar."),
         _ => None,
     }
 }

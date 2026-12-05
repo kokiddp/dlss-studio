@@ -173,6 +173,7 @@ fn test_dispatch_deploy_gating_missing_nvngx_dlssnr_fails_across_all_routes() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Test Game".to_string()),
         game_dir: PathBuf::from("C:\\Games\\Test"),
         exe_path: PathBuf::from("C:\\Games\\Test\\game.exe"),

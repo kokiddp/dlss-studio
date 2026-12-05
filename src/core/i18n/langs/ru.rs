@@ -526,6 +526,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "theme_default_name" => Some("Моя тема"),
         "tooltip_dismiss" => Some("Нажмите, чтобы закрыть"),
         "bp_hud_cycle_executable" => Some("Сменить исполняемый файл"),
+        "sm86_opt_preset" => Some("Пресет FG"),
+        "sm86_opt_preset_a" => Some("A - по умолчанию"),
+        "sm86_opt_preset_b" => Some("B - перекомпоновка UI"),
+        "sm86_opt_preset_c" => Some("C - FG Lite (быстрее, мягче края)"),
+        "sm86_opt_tier" => Some("Качество FG"),
+        "sm86_opt_tier_precise" => Some("Точный (по умолчанию)"),
+        "sm86_opt_tier_fast" => Some("Быстрый (небольшая потеря качества)"),
+        "sm86_opt_tier_perf" => Some("Производительность (INT8, меньше VRAM)"),
+        "sm86_opt_hud" => Some("Показывать HUD времени в игре"),
+        "sm86_opt_log" => Some("Подробный журнал"),
+        "sm86_opt_note" => Some("Применяется при установке. После изменения перезапустите игру."),
         _ => None,
     }
 }

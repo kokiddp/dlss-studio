@@ -526,6 +526,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "theme_default_name" => Some("مظهري"),
         "tooltip_dismiss" => Some("انقر للإغلاق"),
         "bp_hud_cycle_executable" => Some("تبديل الملف التنفيذي"),
+        "sm86_opt_preset" => Some("إعداد FG المسبق"),
+        "sm86_opt_preset_a" => Some("A - الافتراضي"),
+        "sm86_opt_preset_b" => Some("B - إعادة تركيب الواجهة"),
+        "sm86_opt_preset_c" => Some("C - FG Lite (أسرع، حواف أنعم)"),
+        "sm86_opt_tier" => Some("جودة FG"),
+        "sm86_opt_tier_precise" => Some("دقيق (افتراضي)"),
+        "sm86_opt_tier_fast" => Some("سريع (فقدان طفيف في الجودة)"),
+        "sm86_opt_tier_perf" => Some("الأداء (INT8، VRAM أقل)"),
+        "sm86_opt_hud" => Some("إظهار HUD التوقيت داخل اللعبة"),
+        "sm86_opt_log" => Some("سجل مفصل"),
+        "sm86_opt_note" => Some("يُطبَّق عند النشر. أعد تشغيل اللعبة بعد التغيير."),
         _ => None,
     }
 }

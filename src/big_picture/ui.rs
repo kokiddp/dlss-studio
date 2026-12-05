@@ -3287,6 +3287,7 @@ async fn deploy_or_restore_payload(
         let deploy_opts = DeployOptions {
             frame_gen_backend: Some(fg_backend),
             frame_gen_gpu: gpu,
+            sm86_settings: None,
             game_name: Some(target_game.name.clone()),
             game_dir: target_game.dir.clone(),
             exe_path: target_game.exe_path.clone(),

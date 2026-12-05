@@ -423,6 +423,7 @@ pub fn App() -> Element {
     let init_mfg = std::env::var("DLSS_TEST_MFG").is_ok();
     let mut mfg_choice = use_signal(move || init_mfg);
     let mut mfg_multiplier = use_signal(|| 4u32);
+    let mut sm86_settings = use_signal(crate::core::sm86_fg::Sm86Settings::default);
     let mut nr_style_choice = use_signal(|| true);
     let mut nr_style_preset = use_signal(|| 0usize);
     let mut job_lines = use_signal(|| vec!["@{status_ready}".to_string()]);
@@ -693,6 +694,11 @@ pub fn App() -> Element {
                             .map(|_| crate::core::compatibility::deployment_mod_root(&g.dir, &g.exe_path))
                             .and_then(|root| crate::core::sm86_fg::installed_multiplier(&root));
                         mfg_multiplier.set(sm86_ceiling.unwrap_or(4));
+                        let installed_sm86 = crate::core::journal::read_manifest(&g.dir)
+                            .filter(|m| m.frame_gen_backend == Some(crate::core::framegen::FrameGenBackend::DlssgSm86))
+                            .map(|_| crate::core::compatibility::deployment_mod_root(&g.dir, &g.exe_path))
+                            .and_then(|root| crate::core::sm86_fg::installed_settings(&root));
+                        sm86_settings.set(installed_sm86.unwrap_or_default());
                     }
                 }
             }
@@ -4149,6 +4155,63 @@ pub fn App() -> Element {
                                                             }
                                                         }
                                                     }
+                                                    if is_sm86 {
+                                                        div { class: "passes-ctrl", style: "flex-wrap: wrap; gap: 8px 14px; margin-top: 8px;",
+                                                            span { "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_preset\")}" }
+                                                            select {
+                                                                class: "passes-select",
+                                                                disabled: !*mfg_choice.read(),
+                                                                value: "{sm86_settings.read().preset.as_str()}",
+                                                                onchange: move |e| {
+                                                                    let preset = crate::core::sm86_fg::Sm86Preset::parse(&e.value()).unwrap_or_default();
+                                                                    sm86_settings.with_mut(|s| s.preset = preset);
+                                                                },
+                                                                option { value: "A", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_preset_a\")}" }
+                                                                option { value: "B", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_preset_b\")}" }
+                                                                option { value: "C", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_preset_c\")}" }
+                                                            }
+                                                            span { "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_tier\")}" }
+                                                            select {
+                                                                class: "passes-select",
+                                                                disabled: !*mfg_choice.read(),
+                                                                value: match sm86_settings.read().tier {
+                                                                    crate::core::sm86_fg::Sm86Tier::Precise => "precise",
+                                                                    crate::core::sm86_fg::Sm86Tier::Fast => "fast",
+                                                                    crate::core::sm86_fg::Sm86Tier::Performance => "performance",
+                                                                },
+                                                                onchange: move |e| {
+                                                                    let tier = match e.value().as_str() {
+                                                                        "fast" => crate::core::sm86_fg::Sm86Tier::Fast,
+                                                                        "performance" => crate::core::sm86_fg::Sm86Tier::Performance,
+                                                                        _ => crate::core::sm86_fg::Sm86Tier::Precise,
+                                                                    };
+                                                                    sm86_settings.with_mut(|s| s.tier = tier);
+                                                                },
+                                                                option { value: "precise", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_tier_precise\")}" }
+                                                                option { value: "fast", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_tier_fast\")}" }
+                                                                option { value: "performance", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_tier_perf\")}" }
+                                                            }
+                                                            label { style: "display: inline-flex; align-items: center; gap: 6px; cursor: pointer;",
+                                                                input {
+                                                                    r#type: "checkbox",
+                                                                    disabled: !*mfg_choice.read(),
+                                                                    checked: sm86_settings.read().debug_hud,
+                                                                    onchange: move |e| sm86_settings.with_mut(|s| s.debug_hud = e.checked())
+                                                                }
+                                                                "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_hud\")}"
+                                                            }
+                                                            label { style: "display: inline-flex; align-items: center; gap: 6px; cursor: pointer;",
+                                                                input {
+                                                                    r#type: "checkbox",
+                                                                    disabled: !*mfg_choice.read(),
+                                                                    checked: sm86_settings.read().verbose_log,
+                                                                    onchange: move |e| sm86_settings.with_mut(|s| s.verbose_log = e.checked())
+                                                                }
+                                                                "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_log\")}"
+                                                            }
+                                                        }
+                                                        div { class: "d", "{crate::core::i18n::t(&current_lang.read(), \"sm86_opt_note\")}" }
+                                                    }
                                                     if sm86_injected {
                                                         div { class: "d", "{crate::core::i18n::t_param(&current_lang.read(), \"feature_mfg_sm86_injected_desc\", crate::core::sm86_fg::RELEASE_VERSION)}" }
                                                     } else if is_sm86 {
@@ -4275,6 +4338,7 @@ pub fn App() -> Element {
                                                             let opti_passes_val = *opti_passes.read();
                                                             let mfg_choice_val = *mfg_choice.read();
                                                             let mfg_multiplier_val = *mfg_multiplier.read();
+                                                            let sm86_settings_val = *sm86_settings.read();
                                                             let nr_style_choice_val = *nr_style_choice.read();
                                                             let nr_style_val = if nr_style_choice_val { *nr_style_preset.read() } else { 0 };
                                                             move |_| {
@@ -4320,6 +4384,7 @@ pub fn App() -> Element {
                                                                     let deploy_opts = crate::core::routes::DeployOptions {
                                                                         frame_gen_backend: Some(if mfg_choice_val { fg_capability.backend } else { crate::core::framegen::FrameGenBackend::None }),
                                                                         frame_gen_gpu: Some(frame_gen_gpu),
+                                                                        sm86_settings: (fg_capability.backend == crate::core::framegen::FrameGenBackend::DlssgSm86).then_some(sm86_settings_val),
                                                                         game_name: Some(target_game.name.clone()),
                                                                         game_dir: target_game.dir.clone(),
                                                                         exe_path: target_game.exe_path.clone(),

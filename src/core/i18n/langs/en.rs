@@ -537,6 +537,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "theme_default_name" => Some("My Theme"),
         "tooltip_dismiss" => Some("Click to dismiss"),
         "bp_hud_cycle_executable" => Some("Cycle Executable"),
+        "sm86_opt_preset" => Some("FG preset"),
+        "sm86_opt_preset_a" => Some("A - default"),
+        "sm86_opt_preset_b" => Some("B - UI recomposition"),
+        "sm86_opt_preset_c" => Some("C - FG Lite (faster, softer edges)"),
+        "sm86_opt_tier" => Some("FG quality"),
+        "sm86_opt_tier_precise" => Some("Precise (default)"),
+        "sm86_opt_tier_fast" => Some("Fast (slight quality loss)"),
+        "sm86_opt_tier_perf" => Some("Performance (INT8, less VRAM)"),
+        "sm86_opt_hud" => Some("Show timing HUD in game"),
+        "sm86_opt_log" => Some("Verbose log"),
+        "sm86_opt_note" => Some("Applied on deploy. Restart the game after changing."),
         _ => None,
     }
 }

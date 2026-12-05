@@ -526,6 +526,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "theme_default_name" => Some("マイテーマ"),
         "tooltip_dismiss" => Some("クリックして閉じる"),
         "bp_hud_cycle_executable" => Some("実行ファイル切り替え"),
+        "sm86_opt_preset" => Some("FG プリセット"),
+        "sm86_opt_preset_a" => Some("A - 既定"),
+        "sm86_opt_preset_b" => Some("B - UI 再合成"),
+        "sm86_opt_preset_c" => Some("C - FG Lite（高速、エッジがやや柔らかい）"),
+        "sm86_opt_tier" => Some("FG 品質"),
+        "sm86_opt_tier_precise" => Some("高精度（既定）"),
+        "sm86_opt_tier_fast" => Some("高速（わずかな画質低下）"),
+        "sm86_opt_tier_perf" => Some("パフォーマンス（INT8、VRAM 節約）"),
+        "sm86_opt_hud" => Some("ゲーム内にタイミング HUD を表示"),
+        "sm86_opt_log" => Some("詳細ログ"),
+        "sm86_opt_note" => Some("デプロイ時に適用されます。変更後はゲームを再起動してください。"),
         _ => None,
     }
 }

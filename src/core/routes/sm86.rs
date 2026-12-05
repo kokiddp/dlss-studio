@@ -235,7 +235,7 @@ fn deploy_sm86_files(
         track_and_copy(manifest, &opts.game_dir, &backup, &payload.directory.join(name), &dest, "sm86_proxy", log).map_err(|e| e.to_string())?;
     }
     let ini = mod_root.join(sm86_fg::INI_NAME);
-    let text = sm86_fg::configure_ini(previous_ini.unwrap_or(""), opts.mfg_multiplier)?;
+    let text = sm86_fg::configure_ini_with(previous_ini.unwrap_or(""), opts.mfg_multiplier, opts.sm86_settings.as_ref())?;
     track_and_write(manifest, &opts.game_dir, &backup, &ini, &text, "sm86_config", log).map_err(|e| e.to_string())?;
     track_and_copy(manifest, &opts.game_dir, &backup, &payload.directory.join(sm86_fg::NOTICE_NAME), &mod_root.join(sm86_fg::NOTICE_NAME), "sm86_notice", log).map_err(|e| e.to_string())?;
     // Backend, kernel pack and bundled runtime live in dlssg_sm86\ beside the proxy.

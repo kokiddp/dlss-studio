@@ -525,6 +525,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "theme_default_name" => Some("Temam"),
         "tooltip_dismiss" => Some("Kapatmak için tıklayın"),
         "bp_hud_cycle_executable" => Some("Çalıştırılabilir Dosyayı Değiştir"),
+        "sm86_opt_preset" => Some("FG ön ayarı"),
+        "sm86_opt_preset_a" => Some("A - varsayılan"),
+        "sm86_opt_preset_b" => Some("B - UI yeniden birleştirme"),
+        "sm86_opt_preset_c" => Some("C - FG Lite (daha hızlı, daha yumuşak kenarlar)"),
+        "sm86_opt_tier" => Some("FG kalitesi"),
+        "sm86_opt_tier_precise" => Some("Hassas (varsayılan)"),
+        "sm86_opt_tier_fast" => Some("Hızlı (hafif kalite kaybı)"),
+        "sm86_opt_tier_perf" => Some("Performans (INT8, daha az VRAM)"),
+        "sm86_opt_hud" => Some("Oyunda zamanlama HUD'ını göster"),
+        "sm86_opt_log" => Some("Ayrıntılı günlük"),
+        "sm86_opt_note" => Some("Dağıtımda uygulanır. Değişiklikten sonra oyunu yeniden başlatın."),
         _ => None,
     }
 }

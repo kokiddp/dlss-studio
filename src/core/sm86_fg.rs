@@ -51,13 +51,13 @@ const NOTICE_HASH: &str = "4963071aad4988b4b2323a35eb36ae0fbb23faba3d50be03cf0d8
 pub const RUNTIME_DIR: &str = "dlssg_sm86";
 /// (path relative to the game's proxy directory and to the upstream repository,
 /// SHA-256). Without `fg_kernels.dll` frame generation does not start. The
-/// Super Resolution / Ray Reconstruction packs are not deployed: Studio keeps
-/// those switches off.
-pub const RUNTIME_FILES: [(&str, &str); 4] = [
+/// XeSS-FG pack (`xefg\xefg_kernels.dll`, 24 MB) is not deployed because Studio
+/// always selects `Engine=DLSS`; the Super Resolution / Ray Reconstruction packs
+/// are not deployed either and those switches stay off.
+pub const RUNTIME_FILES: [(&str, &str); 3] = [
     ("dlssg_sm86/backend/sm86_backend.dll", "bc2cb4a266c8248cf77c02eddb2da6f32a04b3f52f7c5d339403dad84a3da10f"),
     ("dlssg_sm86/kernels/fg_kernels.dll", "d57cbe0edb456da92fe61220a881b176e2d88190c1e4723f846842205dfa3bbf"),
     ("dlssg_sm86/runtime/nvngx_dlssg.dll", "cadee1aa6db3907babdc3285da2aebc4553d92b89c38ba3eae8abd8bba1bea72"),
-    ("dlssg_sm86/xefg/xefg_kernels.dll", "ffe687a1d9fb68ccecc6a57fe98ab48be317a81a01dd3d51af085c12b77a6b6d"),
 ];
 /// 0.3.5 proxies (self-contained 310.9 builds). Recognition only, so managed
 /// 0.3.5 installations can be upgraded, rolled back and removed.
@@ -141,28 +141,113 @@ pub async fn ensure_payload(log: &mut Vec<String>) -> Result<Sm86Payload, String
     Ok(payload)
 }
 
+/// DLSS-G render preset (`[DLSSG] Preset`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Sm86Preset {
+    /// Upstream default.
+    #[default]
+    A,
+    /// UI recomposition.
+    B,
+    /// FG Lite: faster, slightly softer HUD and edges.
+    C,
+}
+
+impl Sm86Preset {
+    pub fn as_str(self) -> &'static str {
+        match self { Self::A => "A", Self::B => "B", Self::C => "C" }
+    }
+    pub fn parse(value: &str) -> Option<Self> {
+        match value.trim().to_ascii_uppercase().as_str() { "A" => Some(Self::A), "B" => Some(Self::B), "C" => Some(Self::C), _ => None }
+    }
+}
+
+/// Frame Generation speed/fidelity tier (`[DLSSG] Optimized` and `Mode`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Sm86Tier {
+    /// `Optimized=1`, `Mode=Quality`: output bit-identical to the official runtime.
+    #[default]
+    Precise,
+    /// `Optimized=2`: lossy image kernels, a little faster.
+    Fast,
+    /// `Mode=Performance`: INT8 2:4 sparse path, lower VRAM.
+    Performance,
+}
+
+/// User-selectable SM86 options written to `dlssg_sm86.ini`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Sm86Settings {
+    pub preset: Sm86Preset,
+    pub tier: Sm86Tier,
+    /// In-game timing HUD (`[Debug] DebugHud=1`, `ToggleOfficialKey=F9`).
+    pub debug_hud: bool,
+    /// `[Logging] Level=2` instead of errors only.
+    pub verbose_log: bool,
+}
+
+impl Sm86Settings {
+    /// Reads the options an existing INI already holds; absent or unrecognized
+    /// values fall back to the defaults.
+    pub fn from_ini(text: &str) -> Self {
+        let get = |section: &str, key: &str| crate::core::ini::get_ini(text, section, key);
+        let tier = if get("DLSSG", "Mode").map(|v| v.trim().eq_ignore_ascii_case("Performance")).unwrap_or(false) {
+            Sm86Tier::Performance
+        } else if matches!(get("DLSSG", "Optimized").as_deref().map(str::trim), Some("2") | Some("3")) {
+            Sm86Tier::Fast
+        } else {
+            Sm86Tier::Precise
+        };
+        Self {
+            preset: get("DLSSG", "Preset").and_then(|v| Sm86Preset::parse(&v)).unwrap_or_default(),
+            tier,
+            debug_hud: get("Debug", "DebugHud").map(|v| v.trim() == "1").unwrap_or(false),
+            verbose_log: get("Logging", "Level").and_then(|v| v.trim().parse::<u32>().ok()).map(|v| v >= 2).unwrap_or(false),
+        }
+    }
+}
+
+/// Rewrites the managed keys and keeps whatever options the INI already holds.
 pub fn configure_ini(base: &str, multiplier: u32) -> Result<String, String> {
+    configure_ini_with(base, multiplier, None)
+}
+
+/// `settings: None` preserves the options found in `base` (defaults when absent).
+pub fn configure_ini_with(base: &str, multiplier: u32, settings: Option<&Sm86Settings>) -> Result<String, String> {
     if !(2..=6).contains(&multiplier) {
         return Err("SM86 multiplier ceiling must be 2x, 3x, 4x, 5x or 6x".into());
     }
-    let values = [
+    let settings = settings.copied().unwrap_or_else(|| Sm86Settings::from_ini(base));
+    let (optimized, mode) = match settings.tier {
+        Sm86Tier::Precise => ("1", "Quality"),
+        Sm86Tier::Fast => ("2", "Quality"),
+        Sm86Tier::Performance => ("1", "Performance"),
+    };
+    let mut values = vec![
         ("General", "Enabled", "1"),
         ("FrameGeneration", "Engine", "DLSS"),
-        ("DLSSG", "Optimized", "1"),
-        ("DLSSG", "Preset", "A"),
-        ("Logging", "Level", "1"),
+        ("DLSSG", "Optimized", optimized),
+        ("DLSSG", "Mode", mode),
+        ("DLSSG", "Preset", settings.preset.as_str()),
+        ("Logging", "Level", if settings.verbose_log { "2" } else { "1" }),
         ("Logging", "Directory", "dlssg_sm86\\logs"),
         ("Runtime", "Mode", "Bundled"),
+        ("Debug", "DebugHud", if settings.debug_hud { "1" } else { "0" }),
     ];
+    if settings.debug_hud {
+        values.push(("Debug", "ToggleOfficialKey", "F9"));
+    }
     // Spellings from 0.3.x INIs. 0.4.x no longer reads them, and a lone
     // `[FrameGeneration] Optimized` is `configuration_invalid`, which leaves
     // frame generation disabled, so they are dropped when an INI is carried over.
-    let retired = [
+    let mut retired = vec![
         ("FrameGeneration", "Optimized"),
         ("Compatibility", "Preset"),
         ("Compatibility", "OptimizedKernels"),
         ("Runtime", "CacheDirectory"),
     ];
+    if !settings.debug_hud {
+        retired.push(("Debug", "ToggleOfficialKey"));
+    }
     // Remove every existing occurrence of managed keys first: Windows INI
     // readers differ in how they handle duplicate keys/sections. Updating only
     // the first occurrence could leave an old 6x ceiling effective at runtime.
@@ -209,6 +294,10 @@ fn is_proxy_hash(installed_name: &str, hash: &str) -> bool {
         .chain(LEGACY_PROXIES.iter())
         .chain(LEGACY_PROXIES_035.iter())
         .any(|(name, _, expected)| name.eq_ignore_ascii_case(installed_name) && *expected == hash)
+}
+
+pub fn installed_settings(mod_root: &Path) -> Option<Sm86Settings> {
+    fs::read_to_string(mod_root.join(INI_NAME)).ok().map(|text| Sm86Settings::from_ini(&text))
 }
 
 pub fn installed_multiplier(mod_root: &Path) -> Option<u32> {
@@ -273,6 +362,30 @@ pub(crate) fn matches_payload(path: &Path, expected: Option<&Path>) -> bool {
 mod tests {
     use super::*;
     use crate::core::ini::get_ini;
+
+    #[test]
+    fn settings_are_written_and_read_back() {
+        let chosen = Sm86Settings { preset: Sm86Preset::C, tier: Sm86Tier::Performance, debug_hud: true, verbose_log: true };
+        let ini = configure_ini_with("[Unrelated]\nKey=1\n", 3, Some(&chosen)).unwrap();
+        assert_eq!(get_ini(&ini, "DLSSG", "Preset"), Some("C".into()));
+        assert_eq!(get_ini(&ini, "DLSSG", "Mode"), Some("Performance".into()));
+        assert_eq!(get_ini(&ini, "DLSSG", "Optimized"), Some("1".into()));
+        assert_eq!(get_ini(&ini, "Debug", "DebugHud"), Some("1".into()));
+        assert_eq!(get_ini(&ini, "Debug", "ToggleOfficialKey"), Some("F9".into()));
+        assert_eq!(get_ini(&ini, "Logging", "Level"), Some("2".into()));
+        assert_eq!(Sm86Settings::from_ini(&ini), chosen);
+        // Fast tier is Optimized=2 with the Quality mode.
+        let fast = configure_ini_with("", 2, Some(&Sm86Settings { tier: Sm86Tier::Fast, ..Default::default() })).unwrap();
+        assert_eq!(get_ini(&fast, "DLSSG", "Optimized"), Some("2".into()));
+        assert_eq!(get_ini(&fast, "DLSSG", "Mode"), Some("Quality".into()));
+        assert_eq!(get_ini(&fast, "Debug", "ToggleOfficialKey"), None);
+        // No settings supplied (reinstall, Big Picture): keep what the INI holds.
+        let kept = configure_ini_with(&ini, 5, None).unwrap();
+        assert_eq!(Sm86Settings::from_ini(&kept), chosen);
+        assert_eq!(get_ini(&kept, "FrameGeneration", "MaxGeneratedFrames"), Some("4".into()));
+        assert_eq!(Sm86Settings::from_ini(&configure_ini("", 4).unwrap()), Sm86Settings::default());
+        assert_eq!(get_ini(&ini, "Unrelated", "Key"), Some("1".into()));
+    }
 
     #[test]
     fn upgrade_drops_0_3_spellings_that_0_4_rejects() {

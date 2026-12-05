@@ -9,6 +9,8 @@ pub struct DeployOptions {
     /// Explicit backend for new callers; None preserves legacy mfg_unlock semantics.
     pub frame_gen_backend: Option<crate::core::framegen::FrameGenBackend>,
     pub frame_gen_gpu: Option<crate::core::gpu::GpuInfo>,
+    /// SM86 options to write; None keeps the ones already in the game's INI.
+    pub sm86_settings: Option<crate::core::sm86_fg::Sm86Settings>,
     pub game_name: Option<String>,
     pub game_dir: PathBuf,
     pub exe_path: PathBuf,
@@ -26,6 +28,7 @@ impl Default for DeployOptions {
         Self {
             frame_gen_backend: None,
             frame_gen_gpu: None,
+            sm86_settings: None,
             game_name: None,
             game_dir: PathBuf::new(),
             exe_path: PathBuf::new(),

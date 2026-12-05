@@ -526,6 +526,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "theme_default_name" => Some("मेरी थीम"),
         "tooltip_dismiss" => Some("बंद करने के लिए क्लिक करें"),
         "bp_hud_cycle_executable" => Some("एक्ज़िक्यूटेबल बदलें"),
+        "sm86_opt_preset" => Some("FG प्रीसेट"),
+        "sm86_opt_preset_a" => Some("A - डिफ़ॉल्ट"),
+        "sm86_opt_preset_b" => Some("B - UI पुनर्संयोजन"),
+        "sm86_opt_preset_c" => Some("C - FG Lite (तेज़, कोमल किनारे)"),
+        "sm86_opt_tier" => Some("FG गुणवत्ता"),
+        "sm86_opt_tier_precise" => Some("सटीक (डिफ़ॉल्ट)"),
+        "sm86_opt_tier_fast" => Some("तेज़ (हल्की गुणवत्ता हानि)"),
+        "sm86_opt_tier_perf" => Some("प्रदर्शन (INT8, कम VRAM)"),
+        "sm86_opt_hud" => Some("गेम में टाइमिंग HUD दिखाएँ"),
+        "sm86_opt_log" => Some("विस्तृत लॉग"),
+        "sm86_opt_note" => Some("डिप्लॉय पर लागू होता है। बदलने के बाद गेम पुनः आरंभ करें."),
         _ => None,
     }
 }

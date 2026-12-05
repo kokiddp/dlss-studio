@@ -526,6 +526,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "theme_default_name" => Some("내 테마"),
         "tooltip_dismiss" => Some("클릭하여 닫기"),
         "bp_hud_cycle_executable" => Some("실행 파일 전환"),
+        "sm86_opt_preset" => Some("FG 프리셋"),
+        "sm86_opt_preset_a" => Some("A - 기본"),
+        "sm86_opt_preset_b" => Some("B - UI 재합성"),
+        "sm86_opt_preset_c" => Some("C - FG Lite (더 빠름, 가장자리가 부드러움)"),
+        "sm86_opt_tier" => Some("FG 품질"),
+        "sm86_opt_tier_precise" => Some("정밀 (기본)"),
+        "sm86_opt_tier_fast" => Some("빠름 (약간의 품질 저하)"),
+        "sm86_opt_tier_perf" => Some("성능 (INT8, VRAM 절약)"),
+        "sm86_opt_hud" => Some("게임 내 타이밍 HUD 표시"),
+        "sm86_opt_log" => Some("상세 로그"),
+        "sm86_opt_note" => Some("배포 시 적용됩니다. 변경 후 게임을 다시 시작하세요."),
         _ => None,
     }
 }

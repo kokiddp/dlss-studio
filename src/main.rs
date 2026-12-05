@@ -62,6 +62,7 @@ fn main() {
         let opts = core::routes::DeployOptions {
             frame_gen_backend: None,
             frame_gen_gpu: None,
+            sm86_settings: None,
             game_name: Some("Target Game".to_string()),
             game_dir,
             exe_path,
@@ -195,6 +196,7 @@ fn main() {
             let opts = core::routes::DeployOptions {
                 frame_gen_backend: Some(capability.backend),
                 frame_gen_gpu: Some(frame_gen_gpu),
+                sm86_settings: None,
                 game_name: Some(game.name.clone()),
                 game_dir: game.dir.clone(),
                 exe_path: game.exe_path.clone(),

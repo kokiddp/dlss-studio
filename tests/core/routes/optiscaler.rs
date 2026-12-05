@@ -240,6 +240,7 @@ fn test_deploy_and_restore() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Test Game".to_string()),
         game_dir: content_dir.clone(),
         exe_path: exe_path.clone(),
@@ -352,6 +353,7 @@ fn test_deploy_respects_addon_toggles() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Addon Test Game".to_string()),
         game_dir: content_dir.clone(),
         exe_path: exe_path.clone(),
@@ -436,6 +438,7 @@ fn test_native_dlss5_nested_deploy_and_clean_lifecycle() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("CyberGame".to_string()),
         game_dir: temp.path().to_path_buf(),
         exe_path: exe_path.clone(),
@@ -507,6 +510,7 @@ fn test_prevent_reshade_hook_corrupted_into_backup() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Game".to_string()),
         game_dir: temp.path().to_path_buf(),
         exe_path: exe_path.clone(),
@@ -560,6 +564,7 @@ fn test_overlay_addon_strictly_not_deployed_while_shelved() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("CyberGame".to_string()),
         game_dir: temp.path().to_path_buf(),
         exe_path: exe_path.clone(),
@@ -632,6 +637,7 @@ fn test_deploy_preserves_reshade_defaults() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("FontGame".to_string()),
         game_dir: temp.path().to_path_buf(),
         exe_path: exe_path.clone(),
@@ -672,6 +678,7 @@ fn test_optiscaler_route_deploys_expected_files_and_strictly_excludes_reshade() 
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Pure Opti Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -725,6 +732,7 @@ fn test_optiscaler_route_without_mfg() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Opti No MFG".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -767,6 +775,7 @@ fn test_streamline_game_deploys_version_dll_with_external_framegen() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Cyberpunk 2077".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -839,6 +848,7 @@ fn test_streamline_1x_game_preserves_original_files_when_deploying_optiscaler() 
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("A Plague Tale: Requiem".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -899,6 +909,7 @@ fn test_streamline_modern_game_preserves_native_streamline_files() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("The Witcher 3: Wild Hunt".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -966,6 +977,7 @@ fn test_streamline_control_resonant_v2_12_preserves_native_streamline_files() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("CONTROL Resonant".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1027,6 +1039,7 @@ fn test_optiscaler_always_deploys_streamline_stack_to_optiscaler_streamline() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Test Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1078,6 +1091,7 @@ fn test_reshade_route_deploys_expected_files_and_strictly_excludes_optiscaler() 
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("ReShade Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1120,6 +1134,7 @@ fn test_reshade_route_mfg_disabled() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("ReShade No MFG".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1153,6 +1168,7 @@ fn test_feeder_route_deploys_only_feeder_and_strictly_excludes_mfg_and_presr() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Feeder Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1198,6 +1214,7 @@ fn test_feeder_route_deploys_mfg_and_dlssnr_when_mfg_unlock_enabled() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Feeder MFG Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1245,6 +1262,7 @@ fn test_feeder_route_dx11_configures_preset_root_and_enables_mfg() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("DirectX 11 Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1295,6 +1313,7 @@ fn test_feeder_route_vulkan_uses_dxgi_and_cleans_stale_winmm() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Vulkan Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1336,6 +1355,7 @@ fn test_route_clean_and_rollback() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Rollback Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1377,6 +1397,7 @@ fn test_switching_routes_cleans_previous_artifacts() {
     let opti_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Switch Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1398,6 +1419,7 @@ fn test_switching_routes_cleans_previous_artifacts() {
     let reshade_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Switch Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1432,6 +1454,7 @@ fn test_deploy_fails_cleanly_on_missing_payload() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Fail Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1621,6 +1644,7 @@ fn test_feeder_upgrades_outdated_local_dlss_dll_and_restores_original() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Upgrade Test Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1669,6 +1693,7 @@ fn test_deploy_opengl_feeder_deploys_opengl32_and_cleans_stale_dxgi() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("OpenGL Test Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1711,6 +1736,7 @@ fn test_hot_swap_between_feeder_and_optiscaler_without_intermediate_restore() {
     let feeder_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Vulkan Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1736,6 +1762,7 @@ fn test_hot_swap_between_feeder_and_optiscaler_without_intermediate_restore() {
     let opti_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Vulkan Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1800,6 +1827,7 @@ fn test_hot_swap_preserves_original_game_files_through_multiple_swaps() {
     let feeder_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Preserve Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1818,6 +1846,7 @@ fn test_hot_swap_preserves_original_game_files_through_multiple_swaps() {
     let opti_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Preserve Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1834,6 +1863,7 @@ fn test_hot_swap_preserves_original_game_files_through_multiple_swaps() {
     let native_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Preserve Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1871,6 +1901,7 @@ fn test_feeder_route_32bit_deploys_reshade32_and_addon32_fallback_without_dgvood
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Psychonauts".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1915,6 +1946,7 @@ fn test_feeder_route_32bit_deploys_dgvoodoo_and_host64_bridge() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Psychonauts".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -1993,6 +2025,7 @@ fn test_feeder_route_d3d8_deploys_dgvoodoo_d3d8() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Legacy D3D8 Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2041,6 +2074,7 @@ fn test_feeder_route_64bit_deploys_reshade64_and_addon64() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Cyberpunk 2077".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2086,6 +2120,7 @@ fn test_nr_style_configuration_across_all_routes() {
     let native_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Test Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2110,6 +2145,7 @@ fn test_nr_style_configuration_across_all_routes() {
     let feeder_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Test Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2130,6 +2166,7 @@ fn test_nr_style_configuration_across_all_routes() {
     let opti_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Test Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2163,6 +2200,7 @@ fn test_native_dlss5_configures_direct_nr_hooks_and_uplift() {
     let native_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Direct NR Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2212,6 +2250,7 @@ fn test_native_dlss5_deploys_renodx_addon_and_cleans_conflicting_older_addons() 
     let native_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Direct NR Stacking Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2253,6 +2292,7 @@ fn test_native_dlss5_mfg_unlock_upgrades_nvngx_dlssg_and_restores() {
     let native_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("DLSS-G Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2306,6 +2346,7 @@ fn test_dlss5_d3d12_fix_deployed_with_native_route_and_cleaned_on_restore() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Resonance: A Plague Tale Legacy".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2351,6 +2392,7 @@ fn test_dlss5_d3d12_fix_deployed_with_feeder_route() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Feeder Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2385,6 +2427,7 @@ fn test_hot_swap_removes_dlss5_d3d12_fix_when_switching_to_optiscaler() {
     let native_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("HotSwap Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2406,6 +2449,7 @@ fn test_hot_swap_removes_dlss5_d3d12_fix_when_switching_to_optiscaler() {
     let opti_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("HotSwap Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2499,6 +2543,7 @@ fn test_multi_cycle_swap_and_pristine_restore() {
     let native_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("MultiCycle Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2518,6 +2563,7 @@ fn test_multi_cycle_swap_and_pristine_restore() {
     let feeder_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("MultiCycle Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -2537,6 +2583,7 @@ fn test_multi_cycle_swap_and_pristine_restore() {
     let opti_opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("MultiCycle Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),

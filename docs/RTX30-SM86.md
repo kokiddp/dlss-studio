@@ -78,6 +78,23 @@ Optimized mode is `1`, the compatibility preset is `Auto`, logging level is `1`,
 and the runtime mode is `Bundled`. Unrelated INI sections are retained. Advanced
 experimental settings are not added or exposed by Studio.
 
+## Options
+
+The game sheet exposes the SM86 options that matter for Frame Generation; they
+are written to `dlssg_sm86.ini` on deploy and read back from it when the sheet
+opens:
+
+- **FG preset** (`[DLSSG] Preset`): `A` default, `B` UI recomposition, `C` FG Lite
+  (faster, softer HUD and edges).
+- **FG quality**: *Precise* (`Optimized=1`, bit-identical to the official runtime),
+  *Fast* (`Optimized=2`, lossy image kernels) or *Performance* (`Mode=Performance`,
+  INT8 2:4 sparse path, lower VRAM).
+- **Timing HUD** (`[Debug] DebugHud=1`, `ToggleOfficialKey=F9`) and **verbose log**
+  (`[Logging] Level=2`, writes `dlssg_sm86\logs\dlssg_sm86.log`).
+
+Big Picture does not change them: a deploy from there keeps whatever the game's
+INI already holds. Restart the game after changing options.
+
 ## Payload and ownership
 
 Pinned upstream: [dlssg_for_sm86 0.4.3, commit 75f8cd6](https://github.com/sdli1995/dlssg_for_sm86/tree/75f8cd65fa45a2166b50879c18c57d7f3d03f33c).
@@ -88,13 +105,14 @@ The files below are individually hashed in `src/core/sm86_fg.rs`:
 - `alternatives/dbghelp.dll` → `dbghelp.dll`
 - `alternatives/dinput8.dll` → `dinput8.dll`
 - `THIRD_PARTY_NOTICES.txt` → `dlssg_sm86_THIRD_PARTY_NOTICES.txt`
-- `dlssg_sm86/backend/sm86_backend.dll`, `dlssg_sm86/kernels/fg_kernels.dll`,
-  `dlssg_sm86/runtime/nvngx_dlssg.dll` (bundled 310.9.16 runtime) and
-  `dlssg_sm86/xefg/xefg_kernels.dll` → a `dlssg_sm86\` folder beside the proxies
+- `dlssg_sm86/backend/sm86_backend.dll`, `dlssg_sm86/kernels/fg_kernels.dll` and
+  `dlssg_sm86/runtime/nvngx_dlssg.dll` (bundled 310.9.16 runtime) → a `dlssg_sm86\`
+  folder beside the proxies
 
 Since 0.4.0 the proxies are small loaders and the runtime lives in that folder
-(about 55 MB in total instead of four 30 MB builds). Super Resolution and Ray
-Reconstruction packs are not deployed; Studio leaves those switches `Off`.
+(about 30 MB in total instead of four 30 MB builds). The XeSS-FG pack is not
+deployed because Studio always selects `Engine=DLSS`; Super Resolution and Ray
+Reconstruction packs are not deployed either and those switches stay `Off`.
 Upstream 0.4.1 made an NVIDIA driver of R580 or newer a hard requirement:
 older drivers leave Frame Generation disabled.
 

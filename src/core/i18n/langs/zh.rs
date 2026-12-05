@@ -526,6 +526,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "theme_default_name" => Some("我的主题"),
         "tooltip_dismiss" => Some("点击关闭"),
         "bp_hud_cycle_executable" => Some("切换可执行文件"),
+        "sm86_opt_preset" => Some("FG 预设"),
+        "sm86_opt_preset_a" => Some("A - 默认"),
+        "sm86_opt_preset_b" => Some("B - UI 重组"),
+        "sm86_opt_preset_c" => Some("C - FG Lite（更快，边缘更柔和）"),
+        "sm86_opt_tier" => Some("FG 画质"),
+        "sm86_opt_tier_precise" => Some("精确（默认）"),
+        "sm86_opt_tier_fast" => Some("快速（画质略有损失）"),
+        "sm86_opt_tier_perf" => Some("性能（INT8，更少 VRAM）"),
+        "sm86_opt_hud" => Some("在游戏中显示耗时 HUD"),
+        "sm86_opt_log" => Some("详细日志"),
+        "sm86_opt_note" => Some("部署时生效。更改后请重启游戏。"),
         _ => None,
     }
 }

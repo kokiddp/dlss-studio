@@ -149,6 +149,7 @@ fn test_cryptographic_parity_streamline_game_restores_100_percent_byte_identical
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("The Witcher 3: Wild Hunt".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -207,6 +208,7 @@ fn test_cryptographic_parity_multi_route_swap_survives_all_intermediates() {
     let mut opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Cyberpunk 2077".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -270,6 +272,7 @@ fn test_cryptographic_parity_clean_slate_game_leaves_zero_stray_artifacts() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Simple Indie Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -325,6 +328,7 @@ fn test_cryptographic_parity_with_pre_existing_dxgi_and_custom_dlls() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Modded Game".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_path.clone(),
@@ -384,6 +388,7 @@ fn test_snapshot_parity_baldurs_gate_3_dx11_and_dx12() {
     let opts = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         game_name: Some("Baldur's Gate 3".to_string()),
         game_dir: game_dir.clone(),
         exe_path: exe_dx12.clone(),
@@ -404,6 +409,7 @@ fn test_snapshot_parity_baldurs_gate_3_dx11_and_dx12() {
     let opts_feeder = DeployOptions {
         frame_gen_backend: None,
         frame_gen_gpu: None,
+        sm86_settings: None,
         api: "DirectX 11".to_string(),
         exe_path: exe_dx11.clone(),
         ..opts.clone()
