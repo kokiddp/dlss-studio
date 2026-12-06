@@ -544,6 +544,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_accel_perf" => Some("الأداء"),
         "sm86_opt_accel_prec" => Some("الدقة (INT8)"),
         "sm86_opt_pack_note" => Some("يتطلب Super Resolution / Ray Reconstruction تنزيلاً لمرة واحدة بحجم 145 MB تقريباً (RTX 30/20، تعريف NVIDIA R580 أو أحدث)."),
+        "btn_update_all" => Some("تحديث الكل ({0})"),
+        "btn_update_addon" => Some("التحديث إلى {0}"),
+        "btn_check_updates" => Some("التحقق من التحديثات"),
+        "badge_up_to_date" => Some("محدّث"),
+        "badge_update_available" => Some("تحديث متاح"),
+        "toast_addons_updated" => Some("تم تحديث جميع الإضافات بنجاح"),
+        "toast_addon_updated" => Some("تم تحديث {0} إلى {1}"),
+        "status_checking_addon_updates" => Some("جارٍ البحث عن تحديثات الإضافات..."),
+        "status_updating_addon" => Some("جارٍ تحديث {0}..."),
+        "settings_clean_art_cache" => Some("تنظيف ملفات الصور غير المستخدمة للألعاب المحذوفة أو المُزالة"),
+        "tag_presr_middleware" => Some("Pre-SR متعدد المراحل"),
         _ => None,
     }
 }

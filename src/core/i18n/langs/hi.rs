@@ -544,6 +544,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_accel_perf" => Some("प्रदर्शन"),
         "sm86_opt_accel_prec" => Some("सटीकता (INT8)"),
         "sm86_opt_pack_note" => Some("Super Resolution / Ray Reconstruction के लिए लगभग 145 MB का एक बार डाउनलोड आवश्यक है (RTX 30/20, NVIDIA ड्राइवर R580 या नया)."),
+        "btn_update_all" => Some("सभी अपडेट करें ({0})"),
+        "btn_update_addon" => Some("{0} पर अपडेट करें"),
+        "btn_check_updates" => Some("अपडेट जांचें"),
+        "badge_up_to_date" => Some("अप टू डेट"),
+        "badge_update_available" => Some("अपडेट उपलब्ध है"),
+        "toast_addons_updated" => Some("सभी ऐड-ऑन सफलतापूर्वक अपडेट हो गए"),
+        "toast_addon_updated" => Some("{0} को {1} में अपडेट किया गया"),
+        "status_checking_addon_updates" => Some("ऐड-ऑन अपडेट जांचे जा रहे हैं..."),
+        "status_updating_addon" => Some("{0} अपडेट हो रहा है..."),
+        "settings_clean_art_cache" => Some("अनइंस्टॉल किए गए या हटाए गए गेम की अनुपयोगी आर्टवर्क फ़ाइलें साफ़ करें"),
+        "tag_presr_middleware" => Some("Pre-SR मल्टी-पास"),
         _ => None,
     }
 }

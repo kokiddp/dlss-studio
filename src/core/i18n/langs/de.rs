@@ -543,6 +543,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_accel_perf" => Some("Leistung"),
         "sm86_opt_accel_prec" => Some("Präzision (INT8)"),
         "sm86_opt_pack_note" => Some("Super Resolution / Ray Reconstruction benötigen einmalig einen Download von etwa 145 MB (RTX 30/20, NVIDIA-Treiber R580 oder neuer)."),
+        "btn_update_all" => Some("Alle aktualisieren ({0})"),
+        "btn_update_addon" => Some("Auf {0} aktualisieren"),
+        "btn_check_updates" => Some("Nach Updates suchen"),
+        "badge_up_to_date" => Some("Aktuell"),
+        "badge_update_available" => Some("Update verfügbar"),
+        "toast_addons_updated" => Some("Alle Add-ons erfolgreich aktualisiert"),
+        "toast_addon_updated" => Some("{0} auf {1} aktualisiert"),
+        "status_checking_addon_updates" => Some("Suche nach Add-on-Updates..."),
+        "status_updating_addon" => Some("{0} wird aktualisiert..."),
+        "settings_clean_art_cache" => Some("Nicht verwendete Artwork-Dateien deinstallierter oder entfernter Spiele löschen"),
+        "tag_presr_middleware" => Some("Pre-SR Multi-Pass"),
         _ => None,
     }
 }

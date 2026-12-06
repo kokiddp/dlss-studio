@@ -544,6 +544,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_accel_perf" => Some("성능"),
         "sm86_opt_accel_prec" => Some("정밀도 (INT8)"),
         "sm86_opt_pack_note" => Some("Super Resolution / Ray Reconstruction은 약 145 MB를 한 번 다운로드해야 합니다(RTX 30/20, NVIDIA 드라이버 R580 이상)."),
+        "btn_update_all" => Some("모두 업데이트 ({0})"),
+        "btn_update_addon" => Some("{0}(으)로 업데이트"),
+        "btn_check_updates" => Some("업데이트 확인"),
+        "badge_up_to_date" => Some("최신 상태"),
+        "badge_update_available" => Some("업데이트 가능"),
+        "toast_addons_updated" => Some("모든 애드온이 업데이트되었습니다"),
+        "toast_addon_updated" => Some("{0}이(가) {1}(으)로 업데이트되었습니다"),
+        "status_checking_addon_updates" => Some("애드온 업데이트 확인 중..."),
+        "status_updating_addon" => Some("{0} 업데이트 중..."),
+        "settings_clean_art_cache" => Some("제거되었거나 삭제된 게임의 사용하지 않는 아트워크 파일 정리"),
+        "tag_presr_middleware" => Some("Pre-SR 멀티패스"),
         _ => None,
     }
 }

@@ -544,6 +544,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_accel_perf" => Some("性能"),
         "sm86_opt_accel_prec" => Some("精度 (INT8)"),
         "sm86_opt_pack_note" => Some("Super Resolution / Ray Reconstruction 需要一次性下载约 145 MB（RTX 30/20，NVIDIA 驱动 R580 或更高）。"),
+        "btn_update_all" => Some("全部更新 ({0})"),
+        "btn_update_addon" => Some("更新到 {0}"),
+        "btn_check_updates" => Some("检查更新"),
+        "badge_up_to_date" => Some("已是最新"),
+        "badge_update_available" => Some("有可用更新"),
+        "toast_addons_updated" => Some("所有附加组件已成功更新"),
+        "toast_addon_updated" => Some("{0} 已更新到 {1}"),
+        "status_checking_addon_updates" => Some("正在检查附加组件更新..."),
+        "status_updating_addon" => Some("正在更新 {0}..."),
+        "settings_clean_art_cache" => Some("清理已卸载或已移除游戏的未使用图片文件"),
+        "tag_presr_middleware" => Some("Pre-SR 多通道"),
         _ => None,
     }
 }

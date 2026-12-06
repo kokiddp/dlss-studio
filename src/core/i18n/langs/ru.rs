@@ -544,6 +544,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_accel_perf" => Some("Производительность"),
         "sm86_opt_accel_prec" => Some("Точность (INT8)"),
         "sm86_opt_pack_note" => Some("Для Super Resolution / Ray Reconstruction требуется однократная загрузка около 145 MB (RTX 30/20, драйвер NVIDIA R580 или новее)."),
+        "btn_update_all" => Some("Обновить всё ({0})"),
+        "btn_update_addon" => Some("Обновить до {0}"),
+        "btn_check_updates" => Some("Проверить обновления"),
+        "badge_up_to_date" => Some("Актуально"),
+        "badge_update_available" => Some("Доступно обновление"),
+        "toast_addons_updated" => Some("Все дополнения успешно обновлены"),
+        "toast_addon_updated" => Some("{0} обновлено до {1}"),
+        "status_checking_addon_updates" => Some("Проверка обновлений дополнений..."),
+        "status_updating_addon" => Some("Обновление {0}..."),
+        "settings_clean_art_cache" => Some("Удалить неиспользуемые изображения удалённых или убранных игр"),
+        "tag_presr_middleware" => Some("Pre-SR многопроходный"),
         _ => None,
     }
 }

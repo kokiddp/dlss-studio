@@ -543,6 +543,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_accel_perf" => Some("Performans"),
         "sm86_opt_accel_prec" => Some("Hassasiyet (INT8)"),
         "sm86_opt_pack_note" => Some("Super Resolution / Ray Reconstruction için yaklaşık 145 MB'lık tek seferlik bir indirme gerekir (RTX 30/20, NVIDIA sürücüsü R580 veya üstü)."),
+        "btn_update_all" => Some("Tümünü güncelle ({0})"),
+        "btn_update_addon" => Some("{0} sürümüne güncelle"),
+        "btn_check_updates" => Some("Güncellemeleri denetle"),
+        "badge_up_to_date" => Some("Güncel"),
+        "badge_update_available" => Some("Güncelleme mevcut"),
+        "toast_addons_updated" => Some("Tüm eklentiler başarıyla güncellendi"),
+        "toast_addon_updated" => Some("{0}, {1} sürümüne güncellendi"),
+        "status_checking_addon_updates" => Some("Eklenti güncellemeleri denetleniyor..."),
+        "status_updating_addon" => Some("{0} güncelleniyor..."),
+        "settings_clean_art_cache" => Some("Kaldırılan veya silinen oyunlara ait kullanılmayan görselleri temizle"),
+        "tag_presr_middleware" => Some("Pre-SR çok geçişli"),
         _ => None,
     }
 }

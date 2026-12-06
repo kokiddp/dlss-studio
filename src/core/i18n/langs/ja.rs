@@ -544,6 +544,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_accel_perf" => Some("パフォーマンス"),
         "sm86_opt_accel_prec" => Some("精度 (INT8)"),
         "sm86_opt_pack_note" => Some("Super Resolution / Ray Reconstruction には約 145 MB の一回限りのダウンロードが必要です（RTX 30/20、NVIDIA ドライバー R580 以降）。"),
+        "btn_update_all" => Some("すべて更新 ({0})"),
+        "btn_update_addon" => Some("{0} に更新"),
+        "btn_check_updates" => Some("更新を確認"),
+        "badge_up_to_date" => Some("最新です"),
+        "badge_update_available" => Some("更新があります"),
+        "toast_addons_updated" => Some("すべてのアドオンを更新しました"),
+        "toast_addon_updated" => Some("{0} を {1} に更新しました"),
+        "status_checking_addon_updates" => Some("アドオンの更新を確認中..."),
+        "status_updating_addon" => Some("{0} を更新中..."),
+        "settings_clean_art_cache" => Some("アンインストール済みまたは削除済みゲームの未使用アートワークを削除"),
+        "tag_presr_middleware" => Some("Pre-SR マルチパス"),
         _ => None,
     }
 }

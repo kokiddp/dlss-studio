@@ -543,6 +543,17 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "sm86_opt_accel_perf" => Some("Performance"),
         "sm86_opt_accel_prec" => Some("Précision (INT8)"),
         "sm86_opt_pack_note" => Some("Super Resolution / Ray Reconstruction nécessitent un téléchargement unique d'environ 145 Mo (RTX 30/20, pilote NVIDIA R580 ou plus récent)."),
+        "btn_update_all" => Some("Tout mettre à jour ({0})"),
+        "btn_update_addon" => Some("Mettre à jour vers {0}"),
+        "btn_check_updates" => Some("Rechercher des mises à jour"),
+        "badge_up_to_date" => Some("À jour"),
+        "badge_update_available" => Some("Mise à jour disponible"),
+        "toast_addons_updated" => Some("Tous les modules complémentaires ont été mis à jour"),
+        "toast_addon_updated" => Some("{0} mis à jour vers {1}"),
+        "status_checking_addon_updates" => Some("Recherche de mises à jour des modules complémentaires..."),
+        "status_updating_addon" => Some("Mise à jour de {0}..."),
+        "settings_clean_art_cache" => Some("Supprimer les images inutilisées des jeux désinstallés ou retirés"),
+        "tag_presr_middleware" => Some("Pre-SR multi-passes"),
         _ => None,
     }
 }
